@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         bbcode预览
 // @namespace    bangumi.bbcode.preview
-// @version      0.0.3
+// @version      0.0.6
 // @description  bbcode预览
 // @author       you
 // @icon         https://bgm.tv/img/favicon.ico
@@ -136,6 +136,13 @@
     '05': '收藏'
   };
 
+  const escapeHtml = text => text.replace(/[&<>"]/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;'
+  })[char]);
+
   function bbcodeToHtml(bbcode, depth = 0, maxDepth = 10) {
     const codeBlocks = [];
     if (!depth) {
@@ -143,6 +150,8 @@
         codeBlocks.push(content);
         return `\x01CODE_${codeBlocks.length - 1}_CODE\x01`;
       });
+      // 转义原始内容（包括属性引号）；递归处理的内容已经转义过。
+      bbcode = escapeHtml(bbcode);
       const p = [];
       bbcode = bbcode.replace(/\[(img|url)(?:=[^\]]*)?\].*?\[\/(img|url)\]/g, m => `\x00${p.push(m)-1}\x00`)
         .replace(/https?:\/\/[^\s[\]]+/g, '[url=$&]$&[/url]')
@@ -188,6 +197,7 @@
         const reg = /^https?:\/\/(chii\.in|bgm\.tv|bangumi\.tv)/;
         v = v.replace(reg, location.origin);
         c &&= c.replace(reg, location.origin);
+        if (!/^(?:https?:\/\/|\/(?!\/))/i.test(v)) return c ?? v;
         return `<a class="l" href="${v}" target="_blank" rel="nofollow external noopener noreferrer">${c ?? v}</a>`;
       },
       'align': (v, c) => `<p align="${v}">${c}</p>`,
@@ -202,6 +212,7 @@
       'right': c => `<p style="text-align:right">${c}</p>`,
       'center': c => `<p style="text-align:center">${c}</p>`,
       'code': c => `<div class="codeHighlight"><pre>${c}</pre></div>`,
+      'indent': c => `<blockquote class="clearit">${c}</blockquote>`,
     };
 
     let updated = false;
@@ -222,12 +233,13 @@
       });
 
     if (!depth) {
-      // eslint-disable-next-line no-control-regex
-      processed = processed.replace(/(?<!<[^>]*) /g, '&nbsp;').replace(/\x01CODE_(\d+)_CODE\x01/g, (_, i) => {
-        console.log(codeBlocks[i]);
-        const escaped = codeBlocks[i].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        return `<div class="codeHighlight" style="max-width:700px"><pre>${escaped.replaceAll('\n', '\n<br>')}</pre></div>`;
-      });
+      processed = processed
+        .replace(/(?<!<[^>]*) {2,}/g, s => '&nbsp;'.repeat(s.length))
+        // eslint-disable-next-line no-control-regex
+        .replace(/\x01CODE_(\d+)_CODE\x01/g, (_, i) => {
+          const escaped = codeBlocks[i].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          return `<div class="codeHighlight" style="max-width:700px"><pre>${escaped.replaceAll('\n', '\n<br>')}</pre></div>`;
+        });
     }
 
     return updated ? bbcodeToHtml(processed, depth + 1, maxDepth) : processed;
@@ -235,7 +247,7 @@
 
   function bgm38(bbcode) {
     const gifIds = new Set([11, 23, 500, 501, 505, 515, 516, 517, 518, 519, 521, 522, 523]);
-    return bbcode
+    return escapeHtml(bbcode)
       .replace(/\(bgm(\d+)\)/g, (_, n) => {
         const num = +n;
         const url = num <= 23
@@ -287,6 +299,7 @@
       font-size: 14px;
       margin-block: 10px;
       font-family: 'SF Pro SC','SF Pro Display','PingFang SC','Lucida Grande','Helvetica Neue',Helvetica,Arial,Verdana,sans-serif,"Hiragino Sans GB";
+      padding: 5px;
     }
     #new_comment .bbcodePreview .inner {
       margin-left: unset;
@@ -326,7 +339,7 @@
   });
 
   function loadPreview(board, bbcode) {
-    board.innerHTML = (board.dataset.bgm38only ? bgm38 : bbcodeToHtml)(bbcode);
+    board.innerHTML = (board.dataset.bgm38only === 'true' ? bgm38 : bbcodeToHtml)(bbcode);
     renderBMO(board);
   }
 
@@ -380,7 +393,7 @@
       };
 
       const li = document.createElement('li');
-      li.className = 'markItUpButton expand tool-ico bbcodePreviewBtn disabled';
+      li.className = 'markItUpButton tool-ico bbcodePreviewBtn disabled';
       li.innerHTML = '<a href="javascript:" title="预览"></a>';
       li.addEventListener('click', () => {
         const hidden = board.hidden;

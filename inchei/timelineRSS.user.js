@@ -31,6 +31,13 @@
 (async function () {
   'use strict';
 
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"]/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;'
+  })[char]);
+
   const style = document.createElement('style');
   const css = (strings, ...values) => strings.reduce((res, str, i) => res + str + (values[i] ?? ''), '');
   style.textContent = css`
@@ -390,7 +397,7 @@
       tooltip.innerHTML = /* html */`
         <a class="avatar" href="${link}"><span class="avatarNeue avatarReSize40 ll" style="background-image:url('${avatar}')"></span></a>
         <div class="info-container">
-          <a href="${link}" class="nickname">${nickname}</a>
+          <a href="${link}" class="nickname">${escapeHtml(nickname)}</a>
           <div class="last-update">最后更新：${timeDiffText(lastDate[userId])}</div>
           <button class="unsubscribe-button">取消订阅</button>
         </div>
@@ -694,7 +701,7 @@
           </a>
           <div class="inner">
             <p class="title">
-              <a href="https://bgm.tv/subject/${id}">${name_cn || name} <small class="subtitle grey">${name_cn ? name : ''}</small></a>
+              <a href="https://bgm.tv/subject/${id}">${escapeHtml(name_cn || name)} <small class="subtitle grey">${name_cn ? escapeHtml(name) : ''}</small></a>
             </p>
             <p class="info tip">${eps ? `${eps}话` : volumes ? `${volumes}卷` : ''}
             ${(eps || volumes) && formattedDate ? ' / ' : ''}
@@ -732,7 +739,7 @@
         </a>
       `;
       if (nicknameContainer) nicknameContainer.outerHTML = `
-        <a href="${link}" class="l">${nickname}</a>
+        <a href="${link}" class="l">${escapeHtml(nickname)}</a>
       `;
     }
 
@@ -747,7 +754,7 @@
     if (commentContainer) commentContainer.outerHTML = `
       ${comment ? '<div class="comment">' : ''}
         ${rate !== null ? `<span class="starstop-s"><span class="starlight stars${rate}"></span></span>` : ''}
-        ${comment || ''}
+        ${escapeHtml(comment || '')}
       ${comment ? '</div>' : ''}
     `;
 
@@ -817,7 +824,7 @@
             </span>` : ''}
             <span class="info${locUser ? '_full' : ''} clearit">
               ${!locUser ? '<div class="nickname-skeleton skeleton"></div>' : ''}
-              ${prefix} <a href="${subjectLink}" class="l">${titleText}</a>
+              ${prefix} <a href="${subjectLink}" class="l">${escapeHtml(titleText)}</a>
               <div class="collectInfo">
                 <div class="comment-skeleton skeleton"></div>
               </div>

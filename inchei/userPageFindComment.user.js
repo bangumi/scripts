@@ -53,6 +53,12 @@
   document.body.append(style);
 
   const username = location.pathname.split('/').pop();
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"]/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;'
+  })[char]);
   const synchronize = document.querySelector('.userSynchronize');
   if (!synchronize) return;
   const frag = document.createDocumentFragment();
@@ -207,8 +213,8 @@
           </a>
           <div class="inner">
             <small class="grey rr">${type}</small>
-            <p><a href="/subject/${id}" class="avatar h">${name}</a></p>
-            <small class="tip">${name_cn}</small>
+            <p><a href="/subject/${id}" class="avatar h">${escapeHtml(name)}</a></p>
+            <small class="tip">${escapeHtml(name_cn)}</small>
           </div>
         </li>`;
       return m;
@@ -285,7 +291,7 @@
     if (data.not_found || data.auth_failed) {
       let message = '';
       if (data.not_found) {
-        message = `未找到${fallbackLink ? `<a class="l" href="${fallbackLink}" target="_blank">${fallbackName}</a>` : fallbackName}的收藏记录`;
+        message = `未找到${fallbackLink ? `<a class="l" href="${fallbackLink}" target="_blank">${escapeHtml(fallbackName)}</a>` : escapeHtml(fallbackName)}的收藏记录`;
       } else if (data.auth_failed) {
         message = '个人令牌认证失败';
       }
@@ -312,8 +318,8 @@
     <li id="item_${id}" class="item even clearit" style="list-style: none;">
       <div class="inner" style="margin-left: 10px">
       <h3>
-        ${name_cn ? `<a href="/subject/${id}" class="l">${name_cn}</a> <small class="grey">${name}</small>`
-    : `<a href="/subject/${id}" class="l">${name}</a>`}
+        ${name_cn ? `<a href="/subject/${id}" class="l">${escapeHtml(name_cn)}</a> <small class="grey">${escapeHtml(name)}</small>`
+    : `<a href="/subject/${id}" class="l">${escapeHtml(name)}</a>`}
       </h3>
       <p class="collectInfo">
         ${rate ? `<span class="starstop-s"><span class="starlight stars${rate}"></span></span>` : ''}
@@ -333,7 +339,7 @@
       </p>
       ${comment ? /* html */`
       <div id="comment_box" class="comment-box"><div class="item"><div class="text_main_even" style="float:none;width:unset">
-        <div class="text"> ${comment}</div>
+        <div class="text"> ${escapeHtml(comment)}</div>
       <div class="text_bottom"></div>
       </div></div></div></div>` : ''}
   </li>`;

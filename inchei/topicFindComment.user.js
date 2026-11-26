@@ -2,7 +2,7 @@
 // @name         条目讨论页显示用户评价
 // @namespace    https://bgm.tv/group/topic/411796
 // @homepage     https://bgm.tv/group/topic/411796
-// @version      1.1.9
+// @version      1.1.10
 // @description  也可以干别的
 // @author       mmv
 // @match        http*://bgm.tv/subject/topic/*
@@ -88,6 +88,7 @@
       color: rgba(0, 0, 0, .7);
       cursor: text;
       display: none;
+      white-space: pre-wrap;
     }
     html[data-theme="dark"] .ccf-comment-popup {
       background: rgba(80, 80, 80, 0.7);
@@ -191,6 +192,16 @@
     }
   }
 
+  function createSubjectLink(subject_id, name) {
+    const link = document.createElement('a');
+    link.href = `/subject/${subject_id}`;
+    link.classList.add('l');
+    if (!fallbackNames[subject_id]) link.classList.add(`ccf-name-tbd-${subject_id}`);
+    link.target = '_blank';
+    link.textContent = name || subject_id;
+    return link;
+  }
+
   async function renderUserData(userLink, subject_id, showName = false) {
     const username = userLink.href.split('/').pop();
     const cacheKey = `userData_${username}_${subject_id}`;
@@ -203,10 +214,6 @@
     wrapper.classList.add('ccf-wrapper');
     userLink.after(wrapper);
 
-    const subjectHTML = showName ? `<a href="/subject/${subject_id}" class="l${fallbackNames[subject_id] ? '' : ` ccf-name-tbd-${subject_id}`
-    }" target="_blank">${fallbackNames[subject_id] || subject_id
-    }</a>` : '';
-
     try {
       const data = await getUserData(username, subject_id);
 
@@ -216,22 +223,27 @@
         const tag = needToken ? 'button' : 'span';
         const status = document.createElement(tag);
         status.classList.add('ccf-status');
-        status.innerHTML = `未找到公开${subjectHTML}收藏`;
+        status.append('未找到公开');
+        if (showName) status.append(createSubjectLink(subject_id, fallbackNames[subject_id]));
+        status.append('收藏');
 
         if (needToken) {
           status.classList.add('ccf-unborne');
           status.dataset.cacheKey = cacheKey;
           if (needBear) {
-            status.innerHTML += sfwq;
+            status.append(sfwq);
             status.classList.add(`ccf-sfw-tbd-${subject_id}`);
           } else if (data.authFailed) {
             status.textContent = '个人令牌认证失败';
           }
           status.onclick = e => {
             if (e.target !== e.currentTarget) return;
-            status.insertAdjacentHTML('afterend', `<span class="ccf-status ccf-at-${subject_id}">试试<a class="l" href="https://next.bgm.tv/demo/access-token/create" target="_blank">创建</a>并<a class="l ccf-at" href="javascript:">填写</a>个人令牌？</span>`);
+            const hint = document.createElement('span');
+            hint.classList.add('ccf-status', `ccf-at-${subject_id}`);
+            hint.innerHTML = '试试<a class="l" href="https://next.bgm.tv/demo/access-token/create" target="_blank">创建</a>并<a class="l ccf-at" href="javascript:">填写</a>个人令牌？';
+            status.after(hint);
             status.disabled = true;
-            status.nextElementSibling?.querySelector('.ccf-at')?.addEventListener('click', () => {
+            hint.querySelector('.ccf-at').addEventListener('click', () => {
               accessToken = prompt('请填写个人令牌');
               if (!accessToken) return;
               if (!accessToken.match(/^[a-zA-Z0-9]+$/)) {
@@ -275,8 +287,7 @@
           html += `<span class="ccf-star starstop-s"><span class="starlight stars${rate}"></span></span>`;
         }
         if (type) {
-          html += `<span class="ccf-status">${[`想${verb}`, `${verb}过`, `在${verb}`, '搁置', '抛弃'][type - 1]}${showName && `<a href="/subject/${subject_id}" class="l" target="_blank">${name}</a>` || ''
-          }</span>`;
+          html += `<span class="ccf-status">${[`想${verb}`, `${verb}过`, `在${verb}`, '搁置', '抛弃'][type - 1]}</span>`;
         }
         if (ep_status) {
           html += `<span class="ccf-status">${verb}到ep${ep_status}</span>`;
@@ -284,8 +295,8 @@
         if (vol_status) {
           html += `<span class="ccf-status">${ep_status ? '' : `${verb}到`}vol${vol_status}</span>`;
         }
-
         wrapper.innerHTML = html;
+        if (type && showName && name) wrapper.querySelector('.ccf-status').append(createSubjectLink(subject_id, name));
 
         if (comment) {
           const popupBtn = document.createElement('span');
@@ -295,7 +306,7 @@
           popupBtn.innerHTML = '💬';
           const popup = document.createElement('div');
           popup.classList.add('ccf-comment-popup');
-          popup.innerHTML = comment;
+          popup.textContent = comment;
           popupBtn.append(popup);
           wrapper.append(popupBtn);
 
@@ -322,12 +333,13 @@
 
       const reloadBtn = document.createElement('button');
       reloadBtn.classList.add('ccf-status');
-      reloadBtn.innerHTML = `${subjectHTML}加载失败`;
+      if (showName) reloadBtn.append(createSubjectLink(subject_id, fallbackNames[subject_id]));
+      reloadBtn.append('加载失败');
       reloadBtn.addEventListener('click', e => {
         if (e.target !== e.currentTarget) return;
         sessionStorage.removeItem(cacheKey);
         reloadBtn.parentElement.remove();
-        renderUserData(userLink, subject_id);
+        renderUserData(userLink, subject_id, showName);
       });
 
       wrapper.append(reloadBtn);
@@ -396,7 +408,7 @@
     sfwSubjects.add(subject_id);
     sessionStorage.setItem('ccf_sfw', JSON.stringify([...sfwSubjects]));
     document.querySelectorAll(`.ccf-sfw-tbd-${subject_id}`).forEach(status => {
-      status.innerHTML = status.innerHTML.slice(0, -sfwq.length);
+      status.lastChild.remove(); // sfwq 由 append 添加，是独立的文本节点
       status.disabled = true;
       status.classList.remove('ccf-unborne');
     });

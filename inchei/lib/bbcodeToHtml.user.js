@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Bangumi BBCode to HTML
 // @namespace   bbcode.bangumi
-// @version     2.0.0
+// @version     2.0.1
 // @description 将 bangumi BBCode 转为 HTML
 // @author      you
 // @license     MIT
@@ -130,6 +130,13 @@
     '05': '收藏'
   };
 
+  const escapeHtml = text => text.replace(/[&<>"]/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;'
+  })[char]);
+
   function bbcodeToHtml(bbcode, depth = 0, maxDepth = 10) {
     const codeBlocks = [];
     if (!depth) {
@@ -137,6 +144,8 @@
         codeBlocks.push(content);
         return `\x01CODE_${codeBlocks.length - 1}_CODE\x01`;
       });
+      // 转义原始内容（包括属性引号）；递归处理的内容已经转义过。
+      bbcode = escapeHtml(bbcode);
       const p = [];
       bbcode = bbcode.replace(/\[(img|url)(?:=[^\]]*)?\].*?\[\/(img|url)\]/g, m => `\x00${p.push(m)-1}\x00`)
         .replace(/https?:\/\/[^\s[\]]+/g, '[url=$&]$&[/url]')
@@ -182,6 +191,7 @@
         const reg = /^https?:\/\/(chii\.in|bgm\.tv|bangumi\.tv)/;
         v = v.replace(reg, location.origin);
         c &&= c.replace(reg, location.origin);
+        if (!/^(?:https?:\/\/|\/(?!\/))/i.test(v)) return c ?? v;
         return `<a class="l" href="${v}" target="_blank" rel="nofollow external noopener noreferrer">${c ?? v}</a>`;
       },
       'align': (v, c) => `<p align="${v}">${c}</p>`,

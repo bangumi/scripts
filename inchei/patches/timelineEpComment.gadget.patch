@@ -1,6 +1,6 @@
---- timelineEpComment.user.js	2026-10-20 11:50:32.754927274 +0800
-+++ timelineEpComment.gadget.js	2026-11-05 15:53:21.886797560 +0800
-@@ -13,256 +13,12 @@
+--- timelineEpComment.user.js	2026-11-26 18:58:29.103300669 +0800
++++ timelineEpComment.gadget.js	2026-11-26 18:58:57.227300682 +0800
+@@ -13,266 +13,12 @@
  // @match        https://bgm.tv/user/*/timeline*
  // @match        https://chii.in/user/*/timeline*
  // @icon         https://bgm.tv/img/favicon.ico
@@ -135,6 +135,13 @@
 -    '05': '收藏'
 -  };
 -
+-  const escapeHtml = text => text.replace(/[&<>"]/g, char => ({
+-    '&': '&amp;',
+-    '<': '&lt;',
+-    '>': '&gt;',
+-    '"': '&quot;'
+-  })[char]);
+-
 -  function bbcodeToHtml(bbcode, depth = 0, maxDepth = 10) {
 -    const codeBlocks = [];
 -    if (!depth) {
@@ -142,6 +149,8 @@
 -        codeBlocks.push(content);
 -        return `\x01CODE_${codeBlocks.length - 1}_CODE\x01`;
 -      });
+-      // 转义原始内容（包括属性引号）；递归处理的内容已经转义过。
+-      bbcode = escapeHtml(bbcode);
 -      const p = [];
 -      bbcode = bbcode.replace(/\[(img|url)(?:=[^\]]*)?\].*?\[\/(img|url)\]/g, m => `\x00${p.push(m)-1}\x00`)
 -        .replace(/https?:\/\/[^\s[\]]+/g, '[url=$&]$&[/url]')
@@ -187,6 +196,7 @@
 -        const reg = /^https?:\/\/(chii\.in|bgm\.tv|bangumi\.tv)/;
 -        v = v.replace(reg, location.origin);
 -        c &&= c.replace(reg, location.origin);
+-        if (!/^(?:https?:\/\/|\/(?!\/))/i.test(v)) return c ?? v;
 -        return `<a class="l" href="${v}" target="_blank" rel="nofollow external noopener noreferrer">${c ?? v}</a>`;
 -      },
 -      'align': (v, c) => `<p align="${v}">${c}</p>`,
@@ -257,7 +267,7 @@
  /*
   * 兼容性：
   * - [加载更多](https://bgm.tv/dev/app/432)
-@@ -270,31 +26,21 @@
+@@ -280,31 +26,21 @@
  
  (async function () {
    'use strict';
@@ -304,7 +314,7 @@
  
    const style = document.createElement('style');
    const css = (strings, ...values) => strings.reduce((res, str, i) => res + str + (values[i] ?? ''), '');
-@@ -365,7 +111,7 @@
+@@ -375,7 +111,7 @@
        }
      `;
    }
@@ -313,7 +323,7 @@
    document.head.appendChild(style);
  
    class LocalStorageWithExpiry {
-@@ -425,7 +171,8 @@
+@@ -435,7 +171,8 @@
      const subjectOrEpLink = li.querySelector(`a.l[href^="${location.origin}/subject/"]`);
      return subjectOrEpLink?.href.includes('/ep/') || subjectOrEpLink?.previousSibling.textContent.trim() === '完成了'; // 主页和时光机前后空格不同
    };
@@ -323,7 +333,7 @@
    const superGetSubjectEpId = beDistinctConcurrentRetryCached(getSubjectEpId, { maxCacheSize: 10, cacheMap: subjectEpIdCache, genKey: (subjectId, epNum) => `${subjectId}_${epNum}` });
    let loading = false; // 兼容加载更多，避免连续点击导致重复
  
-@@ -442,7 +189,7 @@
+@@ -452,7 +189,7 @@
  
      let toObserve, getLis;
      if (['下一页 ››', '‹‹上一页'].includes(text)) {
@@ -332,7 +342,7 @@
        toObserve = tmlContent;
        getLis = addedNodes => [...addedNodes].find((node) => node.id === 'timeline')?.querySelectorAll(':scope li');
      } else if (['加载更多', '再来点'].includes(text)) {
-@@ -486,7 +233,7 @@
+@@ -496,7 +233,7 @@
    menu.addEventListener('click', async (e) => {
      loadedObserver?.disconnect();
      if (e.target.tagName !== 'A' || !epExists(e.target)) return;
@@ -341,7 +351,7 @@
      await (new Promise(resolve => {
        currentResolve = resolve;
        initLoadedObserver();
-@@ -569,17 +316,18 @@
+@@ -579,17 +316,18 @@
      try {
        if (!comment || epCommentsCache.has(epId)
          || Object.keys(comment).length === 1 && Object.keys(comment)[0] === 'epId') {
@@ -366,7 +376,7 @@
            ...(isWcl && { epId })
          };
          storage.setItem(tl.id, comment);
-@@ -592,7 +340,7 @@
+@@ -602,7 +340,7 @@
        commentBlock.tabIndex = '0';
        commentBlock.innerHTML = `<span class="netabare-comment">${html}</span>`;
        card.before(commentBlock);
@@ -375,7 +385,7 @@
  
        epA.href = `${epUrl}#post_${id}`;
  
-@@ -609,8 +357,8 @@
+@@ -619,8 +357,8 @@
          </a>
          </div>
        `);
@@ -386,7 +396,7 @@
      } catch (error) {
        if (error.message !== 'No comment found') {
          console.error(tl, error);
-@@ -638,25 +386,6 @@
+@@ -648,25 +386,6 @@
      return btn;
    }
  
@@ -412,7 +422,7 @@
    function getSubjectEpIdFromDOM(subjectId, epNum) {
      if (location.pathname.includes('/user/')) return null;
      try {
-@@ -689,27 +418,33 @@
+@@ -699,27 +418,33 @@
      return data[0].id;
    }
  
@@ -461,7 +471,7 @@
        cacheMap, // ep comments 缓存会在外部调用
        genKey = (arg1) => arg1,
      } = options;
-@@ -793,8 +528,8 @@
+@@ -803,8 +528,8 @@
    }, true);
  
    // 保存贴贴变化

@@ -39,6 +39,13 @@
 (function () {
   'use strict';
 
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"]/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;'
+  })[char]);
+
   const formhash = document.querySelector('a.logout')?.href.split('/').pop();
   if (!formhash) return;
 
@@ -1085,8 +1092,8 @@
               </a>
               <div class="inner">
                 <small class="grey rr">${exist(type)}</small>
-                <p><a href="/${cat}/${id}" class="avatar h">${name}</a></p>
-                <small class="tip">${exist(name_cn)}</small>
+                <p><a href="/${cat}/${id}" class="avatar h">${escapeHtml(name)}</a></p>
+                <small class="tip">${name_cn ? escapeHtml(name_cn) : ''}</small>
               </div>
             </li>`;
       return m;

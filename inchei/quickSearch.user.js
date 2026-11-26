@@ -17,6 +17,13 @@
 (function () {
   'use strict';
 
+  const escapeHtml = str => String(str ?? '').replace(/[&<>"]/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;'
+  })[c]);
+
   let timeoutId;
   const debounceDelay = 800; // 防抖延迟时间
   let currentRequestId = 0; // 当前请求ID
@@ -325,8 +332,8 @@
                     </a>
                     <div class="inner">
                       <small class="grey rr">${exist(type)}</small>
-                      <p><a href="/${cat}/${id}" class="avatar h">${name}</a></p>
-                      <small class="tip">${exist(name_cn)}</small>
+                      <p><a href="/${cat}/${id}" class="avatar h">${escapeHtml(name)}</a></p>
+                      <small class="tip">${name_cn ? escapeHtml(name_cn) : ''}</small>
                     </div>
                   </li>`;
     return m;
