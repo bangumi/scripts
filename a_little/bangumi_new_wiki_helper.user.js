@@ -10,7 +10,7 @@
 // @match      *://*/*
 // @author      zhifengle
 // @homepage    https://github.com/zhifengle/bangumi-new-wiki-helper
-// @version     0.7.3
+// @version     0.7.4
 // @note        支持从 VGMdb 艺术家 / 组织页面新建现实人物，可先查重
 // @note        0.4.27 支持音乐条目曲目列表
 // @note        0.3.0 使用 typescript 重构，浏览器扩展和脚本使用公共代码
@@ -1122,6 +1122,18 @@
       }
       return fmt;
   }
+  const MONTH_ABBREVIATIONS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  function dealPartialDate(input) {
+      if (/^\d{4}$/.test(input)) {
+          return input;
+      }
+      const monthYear = input.match(/^([a-z]{3,})\.?\s+(\d{4})$/i);
+      if (!monthYear) {
+          return undefined;
+      }
+      const month = MONTH_ABBREVIATIONS.indexOf(monthYear[1].slice(0, 3).toLowerCase()) + 1;
+      return month ? `${monthYear[2]}-${String(month).padStart(2, '0')}` : undefined;
+  }
   function dealDate(input) {
       // Regular expressions to match various date formats
       const regexPatterns = [
@@ -1135,6 +1147,10 @@
           if (match) {
               return format.replace(/\$(\d+)/g, (_, number) => String(match[number]).padStart(2, '0'));
           }
+      }
+      const partial = dealPartialDate(input.trim());
+      if (partial) {
+          return partial;
       }
       // input is not a valid date
       if (isNaN(Date.parse(input))) {
@@ -4195,12 +4211,15 @@
   function dropDateCategory(infos) {
       return infos.map((info) => info.category === 'date' ? { name: info.name, value: info.value } : info);
   }
+  function dropUnavailable(infos) {
+      return infos.filter((info) => !(typeof info.value === 'string' && /^not available$/i.test(info.value.trim())));
+  }
   const vgmdbArtistTools = {
       hooks: {
           async afterGetWikiData(infos, _model, root) {
               return [
                   ...collectArtistInfos(resolveRoot(root)),
-                  ...dropDateCategory(infos),
+                  ...dropDateCategory(dropUnavailable(infos)),
               ];
           },
       },
@@ -4211,7 +4230,7 @@
           async afterGetWikiData(infos, _model, root) {
               return [
                   ...collectOrgInfos(resolveRoot(root)),
-                  ...dropDateCategory(infos),
+                  ...dropDateCategory(dropUnavailable(infos)),
               ];
           },
       },
@@ -4414,6 +4433,68 @@
       pipes: ['ti'],
   });
 
+  function cleanCreditCells(root) {
+      const credits = root.querySelector('#collapse_credits');
+      if (!credits)
+          return;
+      credits
+          .querySelectorAll('span[title="Referenced"]')
+          .forEach((el) => el.remove());
+      for (const td of credits.querySelectorAll('tr > td:nth-child(2)')) {
+          for (const node of [...td.childNodes]) {
+              if (node.nodeType === Node.TEXT_NODE) {
+                  node.textContent = node.textContent
+                      .replace(/\s*\([^)]*\)/g, '')
+                      .replace(/\s+from\s+[^,，、/]+/g, '');
+              }
+          }
+      }
+  }
+  const ORIGINAL_MUSIC_ROLE = /^(Original Music|Original Composer|原曲)$/i;
+  function isHiddenNode(node) {
+      return node.nodeType === 1 && /display\s*:\s*none/i.test(node.getAttribute('style') ?? '');
+  }
+  function visibleText(node) {
+      if (node.nodeType === 3)
+          return node.textContent ?? '';
+      if (node.nodeType !== 1 || isHiddenNode(node))
+          return '';
+      return [...node.childNodes].map(visibleText).join('');
+  }
+  function splitCreditNames(text) {
+      return text
+          .split(/\s*[,，、]\s*/)
+          .map((name) => name.replace(/\s+/g, ' ').trim())
+          .filter(Boolean);
+  }
+  function readOriginalMusicNames(root) {
+      const names = [];
+      for (const tr of root.querySelectorAll('#collapse_credits tr.maincred, #collapse_credits tr.extracred')) {
+          const roleTd = tr.querySelector('td:first-child');
+          const valueTd = tr.querySelector('td:nth-child(2)');
+          if (!roleTd || !valueTd)
+              continue;
+          const roles = [...roleTd.querySelectorAll('.artistname')].map((span) => span.textContent?.trim() ?? '');
+          if (!roles.some((role) => ORIGINAL_MUSIC_ROLE.test(role)))
+              continue;
+          names.push(...splitCreditNames(visibleText(valueTd)));
+      }
+      return [...new Set(names)];
+  }
+  function mergeOriginalMusic(infos, root) {
+      const originalNames = readOriginalMusicNames(root);
+      const index = infos.findIndex((info) => info.name === '作曲');
+      const composerValue = index < 0 ? '' : getStringValue(infos[index].value);
+      const composers = splitCreditNames(composerValue);
+      const additions = originalNames
+          .filter((name) => !composers.includes(name))
+          .map((name) => `${name}(原曲)`);
+      if (!additions.length)
+          return infos;
+      if (index < 0)
+          return [...infos, { name: '作曲', value: additions.join(', ') }];
+      return infos.map((info, i) => i === index ? { ...info, value: [composerValue, ...additions].join(', ') } : info);
+  }
   const vgmdbTools = {
       hooks: {
           async beforeCreate() {
@@ -4432,22 +4513,7 @@
                   $div.style.padding = '6px 0';
                   $t.parentElement.insertAdjacentElement('afterend', $div);
               }
-              // Clean up credits DOM before extraction:
-              // 1. Remove reference markers: <span title="Referenced">*</span>
-              // 2. Remove group affiliations: " (feel)" text nodes after <a> tags
-              const credits = document.querySelector('#collapse_credits');
-              if (credits) {
-                  credits
-                      .querySelectorAll('span[title="Referenced"]')
-                      .forEach((el) => el.remove());
-                  for (const td of credits.querySelectorAll('tr > td:nth-child(2)')) {
-                      for (const node of [...td.childNodes]) {
-                          if (node.nodeType === Node.TEXT_NODE) {
-                              node.textContent = node.textContent.replace(/\s*\([^)]*\)/g, '');
-                          }
-                      }
-                  }
-              }
+              cleanCreditCells(document);
               return true;
           },
           async afterGetWikiData(infos) {
@@ -4475,7 +4541,7 @@
                       seen.add(text);
                   }
               }
-              for (const item of infos) {
+              for (const item of mergeOriginalMusic(infos, document)) {
                   const stringValue = getStringValue(item.value);
                   if (item.name === '价格' && stringValue.includes('Not for Sale')) {
                       continue;
@@ -6967,8 +7033,9 @@ ${names.map((n) => `<option value="${n}">${n}</option>`)}
                       continue;
                   for (const part of value.split(/[,，、;；/／\r\n]+/)) {
                       const name = part.trim();
-                      if (/[\p{L}\p{N}]/u.test(name))
+                      if (/[\p{L}\p{N}]/u.test(name) && !name.endsWith('(原曲)')) {
                           creators.push({ role, name });
+                      }
                   }
               }
           }
@@ -6995,7 +7062,7 @@ ${names.map((n) => `<option value="${n}">${n}</option>`)}
   }
 
   // This file is generated by bin/sync-version.js.
-  const APP_VERSION = '0.7.3';
+  const APP_VERSION = '0.7.4';
 
   const platformSans = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto';
   const simplifiedChinese = '"PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC"';
