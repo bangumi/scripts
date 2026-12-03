@@ -90,11 +90,7 @@ export default defineConfig([
   },
   {
     files: ['*.user.js'],
-    languageOptions: {
-      globals: {
-        ...globals.greasemonkey,
-      }
-    }
+    languageOptions: { globals: globals.greasemonkey }
   },
   {
     files: ['*.gadget.js'],

@@ -2,7 +2,7 @@
 // @name         维基关联历史对比差异
 // @namespace    bgm.wiki.rel.diff
 // @homepage     https://bgm.tv/group/topic/441525
-// @version      0.2.3
+// @version      0.2.4
 // @description  比较条目-人物/角色、人物-条目关联项目的增删修改
 // @author       you
 // @icon         https://bgm.tv/img/favicon.ico
@@ -39,6 +39,26 @@
   // 仅在有历史版本的页面执行
   const hasHistory = document.querySelector('.groupsLine [href*="?undo="]');
   if (!hasHistory) return;
+
+  const cloudSettings = typeof GM_info === 'undefined' ? window.chiiApp?.cloud_settings : null;
+  let outputFormat = cloudSettings?.get('wikiRelDiffMode') || 'line-by-line';
+  if (cloudSettings && window.chiiLib?.ukagaka?.addGeneralConfig) {
+    window.chiiLib.ukagaka.addGeneralConfig({
+      title: '维基关联历史对比方式',
+      name: 'wikiRelDiffMode',
+      type: 'radio',
+      defaultValue: 'line-by-line',
+      getCurrentValue: () => cloudSettings.get('wikiRelDiffMode') || 'line-by-line',
+      onChange: v => {
+        cloudSettings.update({ wikiRelDiffMode: v });
+        outputFormat = v;
+      },
+      options: [
+        { value: 'line-by-line', label: '行对比' },
+        { value: 'side-by-side', label: '两列对比' }
+      ]
+    });
+  }
 
   // 字段中文映射
   const FIELD_MAPPING = {
@@ -581,7 +601,8 @@
         fileListToggle: false,
         fileContentToggle: false,
         colorScheme: theme === 'dark' ? 'dark' : 'light',
-        matching: 'lines'
+        matching: 'lines',
+        outputFormat
       }).draw();
 
     } catch (error) {

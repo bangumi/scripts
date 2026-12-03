@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         创建条目重名检查
 // @namespace    bangumi.new.subject.dup.check
-// @version      0.2.0
+// @version      0.3.0
 // @description  创建条目前用搜索 API 查重，存在同名条目时要求先修改条目名；书籍另用 ISBN 查重
 // @author       you
 // @icon         https://bgm.tv/img/favicon.ico
@@ -76,8 +76,125 @@
     return list.filter((item) => (seen.has(item.id) ? false : seen.add(item.id)));
   }
 
-  // 提示重名结果；输入"仍然创建"则继续提交，否则拦截
-  function alertBlock(message, list, allowProceed = false) {
+  // 样式沿用 wikiRelDiff / wikiMonoDiff 可拖动弹框的卡片外观
+  const style = document.createElement('style');
+  style.textContent = `
+#dupCheckDialog {
+  width: min(600px, 90vw);
+  max-height: 80vh;
+  padding: 0;
+  backdrop-filter: blur(10px);
+  background: rgba(254, 254, 254, .95);
+  color: #000;
+  border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, .3);
+  box-shadow: 0 5px 30px 10px rgba(80, 80, 80, .5);
+  overflow: hidden;
+}
+#dupCheckDialog .dup-check-header {
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, .2);
+  font-size: 14px;
+  font-weight: 500;
+}
+#dupCheckDialog .dup-check-content {
+  padding: 12px 16px;
+  max-height: calc(80vh - 100px);
+  overflow-y: auto;
+  font-size: 13px;
+  overflow-wrap: break-word;
+}
+#dupCheckDialog .dup-check-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+html[data-theme="dark"] #dupCheckDialog {
+  background: rgba(40, 40, 40, .95);
+  color: #fff;
+  box-shadow: 0 5px 30px 10px rgba(0, 0, 0, .2);
+}
+html[data-theme="dark"] #dupCheckDialog .dup-check-header {
+  border-bottom-color: rgba(255, 255, 255, .05);
+}
+`;
+  document.head.appendChild(style);
+
+  // dialog 可用时用原生 <dialog> 展示，链接才能渲染成可点击的 <a>
+  const canUseDialog = typeof HTMLDialogElement === 'function' && 'showModal' in HTMLDialogElement.prototype;
+
+  function buildHitList(list) {
+    const ul = document.createElement('ul');
+    for (const item of list.slice(0, 10)) {
+      const extra = [
+        item.name_cn && item.name_cn !== item.name ? item.name_cn : '',
+        item.date || ''
+      ].filter(Boolean).join(' · ');
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.className = 'l';
+      a.href = `/subject/${item.id}`;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = item.name || item.name_cn || `#${item.id}`;
+      li.appendChild(a);
+      if (extra) li.append(`（${extra}）`);
+      ul.appendChild(li);
+    }
+    return ul;
+  }
+
+  function showDialog(message, list, allowProceed) {
+    return new Promise((resolve) => {
+      let result = false;
+      const dialog = document.createElement('dialog');
+      dialog.id = 'dupCheckDialog';
+
+      const header = document.createElement('div');
+      header.className = 'dup-check-header';
+      header.textContent = message;
+
+      const content = document.createElement('div');
+      content.className = 'dup-check-content';
+      content.appendChild(buildHitList(list));
+
+      dialog.appendChild(header);
+      dialog.appendChild(content);
+
+      const actions = document.createElement('div');
+      actions.className = 'dup-check-actions';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.textContent = allowProceed ? '取消' : '知道了';
+      cancelBtn.autofocus = true;
+      cancelBtn.addEventListener('click', () => dialog.close());
+      actions.appendChild(cancelBtn);
+
+      if (allowProceed) {
+        const proceedBtn = document.createElement('button');
+        proceedBtn.type = 'button';
+        proceedBtn.textContent = '仍然创建';
+        proceedBtn.addEventListener('click', () => {
+          result = true;
+          dialog.close();
+        });
+        actions.appendChild(proceedBtn);
+      }
+      dialog.appendChild(actions);
+
+      dialog.addEventListener('close', () => {
+        dialog.remove();
+        resolve(result);
+      });
+
+      document.body.appendChild(dialog);
+      dialog.showModal();
+    });
+  }
+
+  async function alertBlock(message, list, allowProceed = false) {
+    if (canUseDialog) return showDialog(message, list, allowProceed);
     const lines = list.slice(0, 10).map((item) => {
       const extra = [
         item.name_cn && item.name_cn !== item.name ? item.name_cn : '',
@@ -87,13 +204,10 @@
     });
     if (!allowProceed) {
       alert(`${message}\n\n${lines.join('\n')}`);
-      return;
+      return false;
     }
     const input = prompt(`${message}\n\n${lines.join('\n')}\n\n如仍要创建，请输入"仍然创建"：`);
-    if (input?.trim() === '仍然创建') {
-      passChecked = true;
-      submitForm();
-    }
+    return input?.trim() === '仍然创建';
   }
 
   function submitForm() {
@@ -119,7 +233,8 @@
       }
       if (nameHits.length) {
         // 重名一律拦截，不提供"仍然创建"
-        alertBlock('已存在同名条目，请修改条目名后再创建：', nameHits);
+        statusEl.textContent = '';
+        await alertBlock('已存在同名条目，请修改条目名后再创建：', nameHits);
         return;
       }
       if (subjectType === 1) {
@@ -129,7 +244,11 @@
         const lists = await Promise.all(isbns.map((isbn) => searchLegacy(isbn, 1)));
         const isbnHits = dedupe(lists.flat());
         if (isbnHits.length) {
-          alertBlock('疑似存在相同 ISBN 的条目，请修改条目名后再创建：', isbnHits, true);
+          statusEl.textContent = '';
+          if (await alertBlock('疑似存在相同 ISBN 的条目，请修改条目名后再创建：', isbnHits, true)) {
+            passChecked = true;
+            submitForm();
+          }
           return;
         }
       }

@@ -2,7 +2,7 @@
 // @name         首页查看书籍上次标记进度时间并高亮可能更新
 // @namespace    bangumi.book.last.read
 // @homepage     https://bgm.tv/group/topic/448749
-// @version      0.1.1
+// @version      0.1.2
 // @description  首页查看书籍上次标记进度时间并高亮可能更新
 // @author       you
 // @icon         https://bgm.tv/img/favicon.ico
@@ -82,14 +82,28 @@
     return sa > intervalMs ? Math.min(Math.floor(sa / intervalMs), 3) : null;
   };
 
-  const configs = chiiApp.cloud_settings.getAll();
+  const cloudSettings = typeof GM_info === 'undefined' ? window.chiiApp?.cloud_settings : null;
+  const configKey = 'incheijs_book_last_read';
+  const configs = cloudSettings ? Object.fromEntries(Object.entries(cloudSettings.getAll() || {}).filter(([key]) => /^\d+l?$/.test(key)))
+    : JSON.parse(localStorage.getItem(configKey) || '{}');
+  const saveConfig = (key, value) => {
+    configs[key] = value;
+    if (cloudSettings) {
+      cloudSettings.update({ [key]: value });
+      cloudSettings.save();
+    } else {
+      localStorage.setItem(configKey, JSON.stringify(configs));
+    }
+  };
   const deadConfigs = Object.keys(configs).filter(i => !ids.includes(+i.replace('l', '')));
   console.debug(configs, deadConfigs);
   if (deadConfigs.length) {
     for (const i of deadConfigs) {
-      chiiApp.cloud_settings.delete(i);
+      delete configs[i];
+      cloudSettings?.delete(i);
     }
-    chiiApp.cloud_settings.save();
+    if (cloudSettings) cloudSettings.save();
+    else localStorage.setItem(configKey, JSON.stringify(configs));
   }
 
   const applyTimes = (selector, pos) => {
@@ -121,8 +135,7 @@
       urlSetter.addEventListener('click', () => {
         const url = prompt('设置阅读链接（https://）', configs[`${id}l`] || '');
         if (!url) return;
-        chiiApp.cloud_settings.update({ [`${id}l`]: url });
-        chiiApp.cloud_settings.save();
+        saveConfig(`${id}l`, url);
         initLink(url);
       });
       label.after(urlSetter);
@@ -139,8 +152,7 @@
       label.addEventListener('click', () => {
         const interval = prompt('设置更新间隔（单位：天，默认30天）', configs[id] || 30);
         if (!interval) return;
-        chiiApp.cloud_settings.update({ [id]: interval });
-        chiiApp.cloud_settings.save();
+        saveConfig(id, interval);
         const upd = outdated(times[i], interval);
         if (upd) {
           box.style.backgroundColor = `rgba(50, 200, 50, .${1 + upd})`;

@@ -11,7 +11,7 @@ const PORT = 3000;
 const dir = 'inchei/';
 const gadgets = [];
 
-// 解析命令行参数（前缀）
+// 解析命令行参数（脚本名前缀）
 const args = process.argv.slice(2);
 let targetPrefix = null;
 
@@ -19,7 +19,7 @@ if (args.length > 0) {
   targetPrefix = args[0];
 }
 
-// 根据前缀查找匹配的文件
+// 根据前缀查找匹配的 userscript
 function findFilesByPrefix(prefix) {
   const baseDir = resolve();
   if (!existsSync(baseDir)) {
@@ -28,7 +28,6 @@ function findFilesByPrefix(prefix) {
   }
 
   const files = [];
-  const searchPatterns = ['.gadget.js', '.user.gadget.js', '.user.js'];
 
   try {
     const allFiles = readdirSync(baseDir);
@@ -37,13 +36,7 @@ function findFilesByPrefix(prefix) {
       // 检查文件名是否以前缀开头
       if (!file.startsWith(prefix)) continue;
 
-      // 检查是否匹配任一后缀
-      for (const pattern of searchPatterns) {
-        if (file.endsWith(pattern)) {
-          files.push(resolve(join(baseDir, file)));
-          break;
-        }
-      }
+      if (file.endsWith('.user.js')) files.push(resolve(join(baseDir, file)));
     }
   } catch (error) {
     console.error(`读取目录错误: ${error.message}`);
@@ -52,25 +45,40 @@ function findFilesByPrefix(prefix) {
   return files;
 }
 
+// 有补丁的脚本必须使用生成的 .gadget.js，避免把纯 userscript 版本发布到组件
+function resolvePublishFile(userFile) {
+  const baseName = userFile.replace(/\.user\.js$/, '');
+  const gadgetFile = `${baseName}.gadget.js`;
+  if (existsSync(gadgetFile)) return gadgetFile;
+  if (existsSync(resolve('patches', `${baseName.split('/').pop()}.gadget.patch`))) {
+    console.error(`跳过 ${baseName}.user.js：存在 gadget 补丁但缺少 .gadget.js，请先运行 pnpm run patch`);
+    return null;
+  }
+  return userFile;
+}
+
 function getModifiedUserScriptFiles() {
   // 如果提供了前缀，查找匹配的文件
   if (targetPrefix) {
-    const files = findFilesByPrefix(targetPrefix);
+    const files = findFilesByPrefix(targetPrefix).map(resolvePublishFile).filter(Boolean);
     if (files.length === 0) {
-      console.error(`未找到前缀为 "${targetPrefix}" 的 .gadget.js 或 .user.gadget.js 文件`);
+      console.error(`未找到前缀为 "${targetPrefix}" 的可发布脚本`);
     }
     return files;
   }
 
-  // 否则使用 git diff 获取修改的文件
+  // 否则使用 git diff 获取修改的 userscript
   try {
     const output = execSync('git diff --name-only --diff-filter=AM origin/master...HEAD', {
       encoding: 'utf8'
     });
-    const files = output.split('\n')
-      .filter(file => file.startsWith(dir) && (file.endsWith('.gadget.js') || file.endsWith('.user.gadget.js')))
+    const untracked = execSync('git ls-files --others --exclude-standard', { encoding: 'utf8' });
+    const files = [...new Set(`${output}\n${untracked}`.split('\n'))]
+      .filter(file => file.startsWith(dir) && file.endsWith('.user.js'))
       .map(file => resolve(file))
-      .filter(file => existsSync(file));
+      .filter(file => existsSync(file))
+      .map(resolvePublishFile)
+      .filter(Boolean);
     return files;
   } catch (error) {
     console.error('获取修改文件错误:', error.message);
@@ -105,13 +113,10 @@ for (const file of modifiedFiles) {
     const meta = parse(content);
     const { name, gadget: url, version } = meta;
 
-    if (!url || !version) {
-      console.error(`跳过无效文件: ${file}`);
-      continue;
-    }
+    if (!url || !version) continue;
 
     gadgets.push({
-      name: name || file.split('/').pop().replace(/\.(gadget|user\.gadget)\.js$/, ''),
+      name: name || file.split('/').pop().replace(/\.(?:user\.)?gadget\.js$|\.user\.js$/, ''),
       url: `/dev/${url.split('/dev/')[1]}`,
       version,
       content,

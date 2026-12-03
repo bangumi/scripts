@@ -2,7 +2,7 @@
 // @name         bangumi 自动生成编辑摘要
 // @namespace    https://bgm.tv/group/topic/433505
 // @homepage     https://bgm.tv/group/topic/433505
-// @version      0.6.2
+// @version      0.6.3
 // @description  自动生成Bangumi编辑摘要
 // @author       You
 // @icon         https://bgm.tv/img/favicon.ico
@@ -26,6 +26,22 @@
 
 (function () {
   'use strict';
+
+  const cloudSettings = typeof GM_info === 'undefined' ? window.chiiApp?.cloud_settings : null;
+  if (cloudSettings && window.chiiLib?.ukagaka?.addGeneralConfig) {
+    window.chiiLib.ukagaka.addGeneralConfig({
+      title: '自动编辑摘要是否加入详细更改（具体变更、删除内容等）',
+      name: 'autoEditSummaryDetails',
+      type: 'radio',
+      defaultValue: 'on',
+      getCurrentValue: () => cloudSettings.get('autoEditSummaryDetails') || 'on',
+      onChange: v => cloudSettings.update({ autoEditSummaryDetails: v }),
+      options: [
+        { value: 'on', label: '是' },
+        { value: 'off', label: '否' }
+      ]
+    });
+  }
 
   const editSummaryInput = document.querySelector('#editSummary');
   if (!editSummaryInput) return;
@@ -177,6 +193,7 @@
 
   // #region 生成摘要
   function genEditSummary() {
+    const noDetails = cloudSettings?.get('autoEditSummaryDetails') === 'off';
     const changes = [];
 
     if (pageFeatures.hasWcode) {
@@ -185,7 +202,7 @@
       const newTags = tagsInput?.value;
 
       if (initialTitle !== titleInput?.value) {
-        changes.push(`修改标题（${initialTitle} → ${titleInput.value}）`);
+        changes.push(`修改标题${noDetails ? '' : `（${initialTitle} → ${titleInput.value}）`}`);
       }
 
       const newPlatform = getPlatform?.();
@@ -228,28 +245,62 @@
       const currentOldLis = currentLis.filter(li => li.classList.contains('old'));
       const currentNewLis = currentLis.filter(li => !li.classList.contains('old'));
 
-      currentOldLis.forEach(li => {
-        const initialItem = initialRelatedItems.find(item => item.element === li);
-        if (initialItem) {
-          const currentItem = getRelItemData(li);
-          const modifyChanges = genRelModifyChanges(initialItem, currentItem);
-          if (modifyChanges.length) {
-            changes.push(...modifyChanges);
+      if (noDetails) {
+        const removedItems = initialRelatedItems.filter(item => !currentOldLis.includes(item.element));
+        if (currentNewLis.length || removedItems.length) {
+          changes.push(`修改${[...new Set([
+            ...currentNewLis.map(li => getRelType(li)),
+            ...removedItems.map(item => item.type)
+          ])].join('、')}`);
+        }
+        let typeModified = false, orderModified = false, remarkModified = false;
+        const checkboxModified = new Set();
+        for (const initial of initialRelatedItems.filter(item => currentOldLis.includes(item.element))) {
+          const current = getRelItemData(initial.element);
+          if (!typeModified && initial.type !== current.type) {
+            changes.push('修改关联类型');
+            typeModified = true;
           }
+          if (initial.remark !== current.remark) {
+            if (pageFeatures.relatedContextType === 1 && !orderModified) {
+              changes.push('排序');
+              orderModified = true;
+            } else if (pageFeatures.relatedContextType !== 1 && !remarkModified) {
+              changes.push(`修改${pageFeatures.relatedContextType === 2 ? '参与' : '备注'}`);
+              remarkModified = true;
+            }
+          }
+          current.checkboxes.forEach((checkbox, index) => {
+            if (!checkboxModified.has(checkbox.title) && initial.checkboxes[index]?.checked !== checkbox.checked) {
+              changes.push(`修改标记${checkbox.title}`);
+              checkboxModified.add(checkbox.title);
+            }
+          });
         }
-      });
+      } else {
+        currentOldLis.forEach(li => {
+          const initialItem = initialRelatedItems.find(item => item.element === li);
+          if (initialItem) {
+            const currentItem = getRelItemData(li);
+            const modifyChanges = genRelModifyChanges(initialItem, currentItem);
+            if (modifyChanges.length) {
+              changes.push(...modifyChanges);
+            }
+          }
+        });
 
-      currentNewLis.forEach(li => {
-        const item = getRelItemData(li);
-        changes.push(genRelExsistChanges(item, '添加'));
-      });
+        currentNewLis.forEach(li => {
+          const item = getRelItemData(li);
+          changes.push(genRelExsistChanges(item, '添加'));
+        });
 
-      initialRelatedItems.forEach(initialItem => {
-        const stillExists = currentOldLis.some(li => li === initialItem.element);
-        if (!stillExists) {
-          changes.push(genRelExsistChanges(initialItem, '删除'));
-        }
-      });
+        initialRelatedItems.forEach(initialItem => {
+          const stillExists = currentOldLis.some(li => li === initialItem.element);
+          if (!stillExists) {
+            changes.push(genRelExsistChanges(initialItem, '删除'));
+          }
+        });
+      }
     }
 
     if (editSummaryInput && changes.length) {
@@ -350,10 +401,11 @@
   }
 
   function genFieldChanges(oldData, newData) {
+    const noDetails = cloudSettings?.get('autoEditSummaryDetails') === 'off';
     const changes = [];
     const moves = { from: new Set(), to: new Set() };
     const movedKeys = new Set();
-    const oldValueDel = (k, v) => `删除${k}${isObject(v) || v instanceof Map || v === null ? '' : `（${short(v)}）`}`;
+    const oldValueDel = (k, v) => `删除${k}${noDetails || isObject(v) || v instanceof Map || v === null ? '' : `（${short(v)}）`}`;
 
     for (const key of oldData.keys()) {
       const newKey = getNewKey(oldData, newData, key);
@@ -411,7 +463,7 @@
               }
             }
           }
-          changes.push(`修改${key}（${short(oldValue)} → ${short(newValue)}）`);
+          changes.push(`修改${key}${noDetails ? '' : `（${short(oldValue)} → ${short(newValue)}）`}`);
         }
       }
     }
@@ -504,11 +556,15 @@
   }
   // #endregion
 
+  function getRelType(li) {
+    return li.querySelectorAll(':scope option')[li.querySelector('select').selectedIndex].textContent.split(' / ')[0];
+  }
+
   function getRelItemData(li) {
     return {
       name: short(li.querySelector('.title a').textContent) || '',
       infoName: li.querySelector('.info a')?.textContent || '',
-      type: li.querySelectorAll(':scope option')[li.querySelector('select').selectedIndex].textContent.split(' / ')[0],
+      type: getRelType(li),
       remark: li.querySelector('input[type=text]')?.value.trim() || '',
       checkboxes: [...li.querySelectorAll(':scope .tip input[type=checkbox]')].map(checkbox => ({
         checked: checkbox.checked,

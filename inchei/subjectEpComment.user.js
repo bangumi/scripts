@@ -2,7 +2,7 @@
 // @name         章节讨论吐槽加强
 // @namespace    https://bgm.tv/group/topic/408098
 // @homepage     https://bgm.tv/group/topic/408098
-// @version      0.6.3
+// @version      0.6.4
 // @description  章节讨论中置顶显示自己的吐槽，高亮回复过的章节格子
 // @author       oo
 // @icon         https://bgm.tv/img/favicon.ico
@@ -10,6 +10,7 @@
 // @match        http*://chii.in/*
 // @match        http*://bangumi.tv/*
 // @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
 // @connect      next.bgm.tv
 // @license      MIT
 // @gf           https://greasyfork.org/zh-CN/scripts/516402
@@ -18,6 +19,10 @@
 
 (function () {
   'use strict';
+
+  if (typeof GM_xmlhttpRequest !== 'function') return;
+
+  const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
 
   const musumeCN = {
     '10': '紧张 1',
@@ -246,8 +251,8 @@
   }
 
   async function renderBMO(root) {
-    if (!unsafeWindow.Bmoji) {
-      const version = unsafeWindow.CHOBITS_VER;
+    if (!page.Bmoji) {
+      const version = page.CHOBITS_VER;
       const script = document.createElement('script');
       script.src = `/js/lib/bmo/bmo.js${version ? `?${version}` : ''}`;
       document.head.appendChild(script);
@@ -260,14 +265,16 @@
         };
       });
     }
-    unsafeWindow.Bmoji.renderAll(root);
+    page.Bmoji.renderAll(root);
   }
 
-  unsafeWindow.bbcodeToHtml = bbcodeToHtml;
-  unsafeWindow.renderBMO = renderBMO;
+  page.bbcodeToHtml = bbcodeToHtml;
+  page.renderBMO = renderBMO;
 })();
 
 (async function () {
+
+  const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
 
   const colors = {
     watched: localStorage.getItem('incheijs_ep_watched') || '#825AFA',
@@ -409,6 +416,12 @@
     });
   }
 
+  async function getDOM(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return new DOMParser().parseFromString(await response.text(), 'text/html');
+  }
+
   async function getHiddenEps(subjectID) {
     const cache = sessionStorage.getItem(`incheijs_ep_hidden_${subjectID}`);
     if (cache) return JSON.parse(cache);
@@ -493,7 +506,16 @@
 
   const saveRepliesHTMLFromDOM = saveRepliesHTML((reply) => reply.querySelector('.message').innerHTML.trim());
 
-  const saveRepliesHTMLFromJSON = saveRepliesHTML((reply) => unsafeWindow.bbcodeToHtml(reply.content));
+  const saveRepliesHTMLFromJSON = saveRepliesHTML((reply) => page.bbcodeToHtml(reply.content));
+
+  async function fetchMyComments(epId, url) {
+    if (typeof GM_xmlhttpRequest === 'function') {
+      const data = await getEpComments(epId);
+      return { comments: data.filter(comment => comment.user.username === myUsername && comment.content), save: saveRepliesHTMLFromJSON };
+    }
+    const comments = getRepliesFromDOM(await getDOM(url));
+    return { comments, save: saveRepliesHTMLFromDOM };
+  }
 
   // 章节讨论页
   if (location.pathname.startsWith('/ep')) {
@@ -876,9 +898,8 @@
           return;
         } else if (shouldFetch(epData)) {
           try {
-            const data = await retryAsyncOperation(() => getEpComments(epData.epId));
-            const comments = data.filter(comment => comment.user.username === myUsername && comment.content);
-            if (comments.length) saveRepliesHTMLFromJSON(epData.epName, epData.epId, comments);
+            const { comments, save } = await retryAsyncOperation(() => fetchMyComments(epData.epId, epElem.href));
+            if (comments.length) save(epData.epName, epData.epId, comments);
             onSuccess(epData, comments);
           } catch (error) {
             console.error(`Failed to fetch ${epElem.href}:`, error);
@@ -896,9 +917,8 @@
 
       tasks.push(async () => {
         try {
-          const data = await retryAsyncOperation(() => getEpComments(epData.epId));
-          const comments = data.filter(comment => comment.user.username === myUsername && comment.content);
-          if (comments.length) saveRepliesHTMLFromJSON(epData.epName, epData.epId, comments);
+          const { comments, save } = await retryAsyncOperation(() => fetchMyComments(epData.epId, `/ep/${ep.id}`));
+          if (comments.length) save(epData.epName, epData.epId, comments);
           onSuccess(epData, comments);
         } catch (error) {
           console.error(`Failed to fetch hidden ep ${ep.id}:`, error);
@@ -947,7 +967,7 @@
       const cacheKey = `incheijs_ep_content_${epId}`;
       const container = document.querySelector(`#${cacheKey}`);
       container.innerHTML = content || sessionStorage.getItem(cacheKey);
-      unsafeWindow.renderBMO?.(container);
+      page.renderBMO?.(container);
     }
   }
 

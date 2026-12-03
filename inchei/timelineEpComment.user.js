@@ -3,7 +3,7 @@
 // @namespace    https://bgm.tv/group/topic/
 // @homepage     https://bgm.tv/group/topic/418549
 // @homepageURL  https://bgm.tv/group/topic/418549
-// @version      0.1.10
+// @version      0.1.11
 // @description  在班固米显示动画进度时间线的对应评论
 // @author       oov
 // @match        https://bangumi.tv/
@@ -24,6 +24,10 @@
 
 (function () {
   'use strict';
+
+  if (typeof GM_xmlhttpRequest !== 'function') return;
+
+  const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
 
   const musumeCN = {
     '10': '紧张 1',
@@ -252,8 +256,8 @@
   }
 
   async function renderBMO(root) {
-    if (!unsafeWindow.Bmoji) {
-      const version = unsafeWindow.CHOBITS_VER;
+    if (!page.Bmoji) {
+      const version = page.CHOBITS_VER;
       const script = document.createElement('script');
       script.src = `/js/lib/bmo/bmo.js${version ? `?${version}` : ''}`;
       document.head.appendChild(script);
@@ -266,11 +270,11 @@
         };
       });
     }
-    unsafeWindow.Bmoji.renderAll(root);
+    page.Bmoji.renderAll(root);
   }
 
-  unsafeWindow.bbcodeToHtml = bbcodeToHtml;
-  unsafeWindow.renderBMO = renderBMO;
+  page.bbcodeToHtml = bbcodeToHtml;
+  page.renderBMO = renderBMO;
 })();
 
 /*
@@ -280,6 +284,26 @@
 
 (async function () {
   'use strict';
+
+  const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
+  const cloudSettings = typeof GM_info === 'undefined' ? page.chiiApp?.cloud_settings : null;
+  if (cloudSettings && page.chiiLib?.ukagaka?.addGeneralConfig) {
+    page.chiiLib.ukagaka.addGeneralConfig({
+      title: '进度时间线模糊防剧透',
+      name: 'eptlNetabare',
+      type: 'radio',
+      defaultValue: 'on',
+      getCurrentValue: () => cloudSettings.get('eptlNetabare') || 'on',
+      onChange: v => {
+        cloudSettings.update({ eptlNetabare: v });
+        updateStyle(v === 'off');
+      },
+      options: [
+        { value: 'on', label: '关闭' },
+        { value: 'off', label: '开启' }
+      ]
+    });
+  }
 
   const FACE_KEY_GIF_MAPPING = {
     '0': '44',
@@ -375,7 +399,7 @@
       }
     `;
   }
-  updateStyle(localStorage.getItem('incheijs_eptl_nonetabare') === 'true');
+  updateStyle(cloudSettings ? cloudSettings.get('eptlNetabare') === 'off' : localStorage.getItem('incheijs_eptl_nonetabare') === 'true');
   document.head.appendChild(style);
 
   class LocalStorageWithExpiry {
@@ -435,7 +459,14 @@
     const subjectOrEpLink = li.querySelector(`a.l[href^="${location.origin}/subject/"]`);
     return subjectOrEpLink?.href.includes('/ep/') || subjectOrEpLink?.previousSibling.textContent.trim() === '完成了'; // 主页和时光机前后空格不同
   };
-  const superGetEpComments = beDistinctConcurrentRetryCached(getEpComments, { cacheMap: epCommentsCache });
+  const hasGMRequest = typeof GM_xmlhttpRequest === 'function';
+  const getCommentData = hasGMRequest ? getEpComments : getDOM;
+  const superGetEpComments = beDistinctConcurrentRetryCached(getCommentData, {
+    cacheMap: epCommentsCache,
+    genKey: arg => hasGMRequest ? arg : arg.split('/').pop(),
+    maxRetries: hasGMRequest ? 3 : 2,
+    maxCacheSize: hasGMRequest ? 5 : 3
+  });
   const superGetSubjectEpId = beDistinctConcurrentRetryCached(getSubjectEpId, { maxCacheSize: 10, cacheMap: subjectEpIdCache, genKey: (subjectId, epNum) => `${subjectId}_${epNum}` });
   let loading = false; // 兼容加载更多，避免连续点击导致重复
 
@@ -579,17 +610,19 @@
     try {
       if (!comment || epCommentsCache.has(epId)
         || Object.keys(comment).length === 1 && Object.keys(comment)[0] === 'epId') {
-        const data = await superGetEpComments(epId);
-        const rawComment = data.find(comment => comment.user.username === userId && comment.content);
+        const data = await superGetEpComments(hasGMRequest ? epId : epUrl);
+        const rawComment = hasGMRequest
+          ? data.find(comment => comment.user.username === userId && comment.content)
+          : getUserCommentFromDom(userId, data);
         if (!rawComment) {
           storage.setItem(tl.id, { inexist: true, ...(isWcl && { epId }) });
           throw new Error('No comment found');
         }
-        const { content, id, reactions } = rawComment;
+        const id = hasGMRequest ? rawComment.id : rawComment.id.slice(5);
         comment = {
-          html: unsafeWindow.bbcodeToHtml(content),
+          html: hasGMRequest ? page.bbcodeToHtml(rawComment.content) : rawComment.querySelector('.message').innerHTML.trim(),
           id,
-          tietie: reactions?.length ? getDataLikesList(epId, reactions) : null,
+          tietie: hasGMRequest ? rawComment.reactions?.length ? getDataLikesList(epId, rawComment.reactions) : null : getTietieFromDom(id, data),
           ...(isWcl && { epId })
         };
         storage.setItem(tl.id, comment);
@@ -602,7 +635,7 @@
       commentBlock.tabIndex = '0';
       commentBlock.innerHTML = `<span class="netabare-comment">${html}</span>`;
       card.before(commentBlock);
-      unsafeWindow.renderBMO?.(commentBlock);
+      page.renderBMO?.(commentBlock);
 
       epA.href = `${epUrl}#post_${id}`;
 
@@ -619,8 +652,8 @@
         </a>
         </div>
       `);
-      unsafeWindow.chiiLib.likes.updateGridWithRelatedID(id, tietie);
-      unsafeWindow.chiiLib.likes.init();
+      page.chiiLib.likes.updateGridWithRelatedID(id, tietie);
+      page.chiiLib.likes.init();
     } catch (error) {
       if (error.message !== 'No comment found') {
         console.error(tl, error);
@@ -667,6 +700,25 @@
     });
   }
 
+  function getUserCommentFromDom(userId, dom) {
+    return [...dom.querySelectorAll('#comment_list .row_reply')]
+      .find(comment => comment.dataset.itemUser === userId && !comment.querySelector('.message .tip_collapsed'));
+  }
+
+  function getTietieFromDom(postId, dom) {
+    const script = dom.querySelector('#likes_reaction_grid_item + script');
+    const line = script?.textContent.trim().split('\n')[0];
+    if (line?.includes('data_likes_list')) {
+      return JSON.parse(line.slice('var data_likes_list = '.length, -1))[postId];
+    }
+  }
+
+  async function getDOM(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return new DOMParser().parseFromString(await response.text(), 'text/html');
+  }
+
   function getSubjectEpIdFromDOM(subjectId, epNum) {
     if (location.pathname.includes('/user/')) return null;
     try {
@@ -708,7 +760,7 @@
         total: i.users.length,
         emoji: FACE_KEY_GIF_MAPPING[i.value],
         users: i.users,
-        selected: i.users.some(user => user.id === unsafeWindow.CHOBITS_UID)
+        selected: i.users.some(user => user.id === page.CHOBITS_UID)
       };
       return acc;
     }, {});
@@ -803,8 +855,8 @@
   }, true);
 
   // 保存贴贴变化
-  const originalReq = unsafeWindow.chiiLib.likes.req;
-  unsafeWindow.chiiLib.likes.req = (ele) => {
+  const originalReq = page.chiiLib.likes.req;
+  page.chiiLib.likes.req = (ele) => {
     const tlId = ele.closest('.tml_item').id;
     const comment = storage.getItem(tlId);
     if (!comment) return originalReq.call(this, ele);

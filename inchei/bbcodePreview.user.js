@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         bbcode预览
 // @namespace    bangumi.bbcode.preview
-// @version      0.0.6
+// @version      0.0.7
 // @description  bbcode预览
 // @author       you
 // @icon         https://bgm.tv/img/favicon.ico
@@ -320,17 +320,18 @@
   `;
   document.head.append(style);
 
-  let defaultPreview = chiiApp.cloud_settings.get('bbcodePreview') !== 'off';
+  const cloudSettings = typeof GM_info === 'undefined' ? window.chiiApp?.cloud_settings : null;
+  let defaultPreview = cloudSettings ? cloudSettings.get('bbcodePreview') !== 'off' : localStorage.getItem('incheijs_bbcode_preview') !== 'off';
 
-  chiiLib.ukagaka.addGeneralConfig({
+  if (cloudSettings && window.chiiLib?.ukagaka?.addGeneralConfig) window.chiiLib.ukagaka.addGeneralConfig({
     title: '默认开启 BBCode 预览',
     name: 'bbcodePreview',
     type: 'radio',
     defaultValue: 'on',
-    getCurrentValue: () => chiiApp.cloud_settings.get('bbcodePreview') || 'on',
+    getCurrentValue: () => cloudSettings.get('bbcodePreview') || 'on',
     onChange: v => {
-      chiiApp.cloud_settings.update({ bbcodePreview: v });
-      defaultPreview = v;
+      cloudSettings.update({ bbcodePreview: v });
+      defaultPreview = v !== 'off';
     },
     options: [
       { value: 'on', label: '开启' },
