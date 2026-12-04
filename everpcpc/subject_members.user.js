@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 条目页添加好友在看/看过
 // @namespace    com.everpcpc.bgm
-// @version      1.5.3
+// @version      1.5.4
 // @description  条目页面添加好友信息
 // @author       everpcpc
 // @include      /^https?://(bgm\.tv|chii\.in|bangumi\.tv)/subject/\d+$/
@@ -72,8 +72,13 @@ function createMoreNode(st) {
 function get_members(members_url, st) {
     var members_box_id = '#friend_' + st;
     $.get(members_url, function(data) {
+        var members = $('.userContainer', $(data));
+        if (members.length === 0) {
+            $(members_box_id).closest('.SimpleSidePanel').remove();
+            return;
+        }
         var counter = 0;
-        $('.userContainer', $(data)).each(function() {
+        members.each(function() {
             var friend = new Object({});
             var elem = $($(this).find('a.avatar'));
             var uid = elem.attr('href').split('/')[2];
