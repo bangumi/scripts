@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 条目页添加好友在看/看过
 // @namespace    com.everpcpc.bgm
-// @version      1.5.4
+// @version      1.5.5
 // @description  条目页面添加好友信息
 // @author       everpcpc
 // @include      /^https?://(bgm\.tv|chii\.in|bangumi\.tv)/subject/\d+$/
@@ -32,7 +32,6 @@ GM_addStyle ( `
         background-color: #2d2e2f !important;
     }
 ` );
-
 
 var STATUS = ['wishes', 'collections', 'doings', 'on_hold', 'dropped'];
 const AVATAR_RE = /url\("\/\/lain.bgm.tv\/pic\/user\/l\/(.*)"\)/;
