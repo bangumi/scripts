@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         创建条目重名检查
 // @namespace    bangumi.new.subject.dup.check
-// @version      0.3.0
+// @version      0.4.0
 // @description  创建条目前用搜索 API 查重，存在同名条目时要求先修改条目名；书籍另用 ISBN 查重
 // @author       you
 // @icon         https://bgm.tv/img/favicon.ico
@@ -60,14 +60,69 @@
     }
   }
 
+  const normIsbn = (str) => String(str || '').replace(/-/g, '').trim().toUpperCase();
+  const isIsbn = (value) => /^[0-9X]{10,13}$/.test(normIsbn(value));
+
+  const isbn13Check = (body) => {
+    const sum = [...body].reduce((acc, ch, i) => acc + Number(ch) * (i % 2 ? 3 : 1), 0);
+    return String((10 - (sum % 10)) % 10);
+  };
+
+  const isbn10To13 = (isbn) => {
+    if (!/^[0-9]{9}[0-9X]$/.test(isbn)) return '';
+    const body = `978${isbn.slice(0, 9)}`;
+    return body + isbn13Check(body);
+  };
+
+  const isbn13To10 = (isbn) => {
+    if (!/^978[0-9]{10}$/.test(isbn)) return '';
+    const body = isbn.slice(3, 12);
+    const sum = [...body].reduce((acc, ch, i) => acc + Number(ch) * (10 - i), 0);
+    const check = (11 - (sum % 11)) % 11;
+    return body + (check === 10 ? 'X' : String(check));
+  };
+
+  const ISBN_SEP = /[\s,，;；、/|{}[\]]+/;
+  const isbnTokens = (text) => String(text ?? '').split(ISBN_SEP).map(normIsbn).filter(isIsbn);
+
   function extractIsbns() {
     const infobox = document.querySelector('#subject_infobox')?.value || '';
-    const raw = [...infobox.matchAll(/^\|ISBN\s*=\s*(.+)$/gim)]
-      .flatMap((m) => m[1].split(/[\s,，;；、]+/))
-      .map((s) => s.replace(/-/g, '').trim())
-      .filter((s) => /^[0-9Xx]{10,13}$/.test(s));
-    return [...new Set(raw)];
+    const values = [
+      [...infobox.matchAll(/^\|ISBN\s*=\s*\{([\s\S]*?)^\}/gim)].map((m) => m[1]),
+      [...infobox.matchAll(/^\|ISBN\s*=(.+)$/gim)].map((m) => m[1])
+    ];
+    return [...new Set(values.flat().flatMap(isbnTokens))];
   }
+
+  async function fetchSubjectInfo(id) {
+    try {
+      const res = await fetch(`https://api.bgm.tv/v0/subjects/${id}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      console.warn('重名检查：获取条目详情失败', id, e);
+      return null;
+    }
+  }
+
+  const isbnVariants = (isbn) => {
+    const value = normIsbn(isbn);
+    return [value, isbn10To13(value), isbn13To10(value)].filter(Boolean);
+  };
+
+  function valueTexts(value) {
+    if (Array.isArray(value)) return value.flatMap(valueTexts);
+    if (value && typeof value === 'object') return valueTexts(Object.values(value));
+    return [String(value ?? '')];
+  }
+
+  const hasIsbn = (info, isbns) => {
+    const wanted = new Set(isbns.flatMap(isbnVariants));
+    return (info.infobox || [])
+      .flatMap((item) => valueTexts(item.value))
+      .flatMap(isbnTokens)
+      .some((value) => wanted.has(value));
+  };
 
   const norm = (str) => String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -145,9 +200,8 @@ html[data-theme="dark"] #dupCheckDialog .dup-check-header {
     return ul;
   }
 
-  function showDialog(message, list, allowProceed) {
+  function showDialog(message, list) {
     return new Promise((resolve) => {
-      let result = false;
       const dialog = document.createElement('dialog');
       dialog.id = 'dupCheckDialog';
 
@@ -164,28 +218,17 @@ html[data-theme="dark"] #dupCheckDialog .dup-check-header {
 
       const actions = document.createElement('div');
       actions.className = 'dup-check-actions';
-      const cancelBtn = document.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.textContent = allowProceed ? '取消' : '知道了';
-      cancelBtn.autofocus = true;
-      cancelBtn.addEventListener('click', () => dialog.close());
-      actions.appendChild(cancelBtn);
-
-      if (allowProceed) {
-        const proceedBtn = document.createElement('button');
-        proceedBtn.type = 'button';
-        proceedBtn.textContent = '仍然创建';
-        proceedBtn.addEventListener('click', () => {
-          result = true;
-          dialog.close();
-        });
-        actions.appendChild(proceedBtn);
-      }
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.textContent = '知道了';
+      closeBtn.autofocus = true;
+      closeBtn.addEventListener('click', () => dialog.close());
+      actions.appendChild(closeBtn);
       dialog.appendChild(actions);
 
       dialog.addEventListener('close', () => {
         dialog.remove();
-        resolve(result);
+        resolve();
       });
 
       document.body.appendChild(dialog);
@@ -193,8 +236,8 @@ html[data-theme="dark"] #dupCheckDialog .dup-check-header {
     });
   }
 
-  async function alertBlock(message, list, allowProceed = false) {
-    if (canUseDialog) return showDialog(message, list, allowProceed);
+  function alertBlock(message, list) {
+    if (canUseDialog) return showDialog(message, list);
     const lines = list.slice(0, 10).map((item) => {
       const extra = [
         item.name_cn && item.name_cn !== item.name ? item.name_cn : '',
@@ -202,12 +245,7 @@ html[data-theme="dark"] #dupCheckDialog .dup-check-header {
       ].filter(Boolean).join(' · ');
       return `${location.origin}/subject/${item.id} ${item.name || ''}${extra ? `（${extra}）` : ''}`;
     });
-    if (!allowProceed) {
-      alert(`${message}\n\n${lines.join('\n')}`);
-      return false;
-    }
-    const input = prompt(`${message}\n\n${lines.join('\n')}\n\n如仍要创建，请输入"仍然创建"：`);
-    return input?.trim() === '仍然创建';
+    alert(`${message}\n\n${lines.join('\n')}`);
   }
 
   function submitForm() {
@@ -240,15 +278,14 @@ html[data-theme="dark"] #dupCheckDialog .dup-check-header {
       if (subjectType === 1) {
         const isbns = extractIsbns();
         // 新 API 不能按 ISBN 搜索：ISBN 未建关键字索引，filter.isbn 也不生效（实测连 subject 1
-        // 的 ISBN 都搜不到），且旧 API 为关键字匹配可能混入误报，结果交由用户自行打开确认
+        // 的 ISBN 都搜不到），只能用旧 API 的关键字匹配，故可能混入误报
         const lists = await Promise.all(isbns.map((isbn) => searchLegacy(isbn, 1)));
-        const isbnHits = dedupe(lists.flat());
+        const candidates = dedupe(lists.flat());
+        const infos = await Promise.all(candidates.map((item) => fetchSubjectInfo(item.id)));
+        const isbnHits = candidates.filter((item, i) => infos[i] && hasIsbn(infos[i], isbns));
         if (isbnHits.length) {
           statusEl.textContent = '';
-          if (await alertBlock('疑似存在相同 ISBN 的条目，请修改条目名后再创建：', isbnHits, true)) {
-            passChecked = true;
-            submitForm();
-          }
+          await alertBlock('已存在相同 ISBN 的条目，请修改条目名后再创建：', isbnHits);
           return;
         }
       }
