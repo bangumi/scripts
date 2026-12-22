@@ -2,7 +2,7 @@
 // @name         Bangumi wiki 图片上传增强
 // @namespace    https://bgm.tv/group/topic/431819
 // @homepage     https://bgm.tv/group/topic/431819
-// @version      1.8.0
+// @version      1.8.2
 // @description  支持直接粘贴或拖入，自动转换图片格式，自动压缩，旋转、裁切和马赛克，预览；新建条目时自动上传封面
 // @author       You
 // @match        https://bangumi.tv/character/*/upload_photo
@@ -12,7 +12,7 @@
 // @match        https://bangumi.tv/person/*/upload_img
 // @match        https://bangumi.tv/person/*/edit
 // @match        https://bangumi.tv/subject/*/upload_img
-// @match        https://bangumi.tv/*/new
+// @match        https://bangumi.tv/*/new*
 // @match        https://bangumi.tv/new_subject/*
 // @match        https://bangumi.tv/settings
 // @match        https://bgm.tv/character/*/upload_photo
@@ -22,7 +22,7 @@
 // @match        https://bgm.tv/person/*/upload_img
 // @match        https://bgm.tv/person/*/edit
 // @match        https://bgm.tv/subject/*/upload_img
-// @match        https://bgm.tv/*/new
+// @match        https://bgm.tv/*/new*
 // @match        https://bgm.tv/new_subject/*
 // @match        https://bgm.tv/settings
 // @match        https://chii.in/character/*/upload_photo
@@ -32,7 +32,7 @@
 // @match        https://chii.in/person/*/upload_img
 // @match        https://chii.in/person/*/edit
 // @match        https://chii.in/subject/*/upload_img
-// @match        https://chii.in/*/new
+// @match        https://chii.in/*/new*
 // @match        https://chii.in/new_subject/*
 // @match        https://chii.in/settings
 // @grant        GM_xmlhttpRequest
@@ -664,13 +664,16 @@
     const imageWidth = previewImage.naturalWidth || 1;
     const imageHeight = previewImage.naturalHeight || 1;
     const width = Math.max(1, Math.round(Math.min(maxWidth, 500 * imageWidth / imageHeight)));
-    const height = Math.max(1, Math.round(width * imageHeight / imageWidth));
+    const height = location.pathname === '/settings'
+      ? Math.max(200, width)
+      : Math.max(100, Math.round(width * imageHeight / imageWidth));
     originalPreview.style.width = `${width}px`;
+    originalPreview.style.minWidth = '200px';
     return `<cropper-canvas class="bgm-cropper-canvas" background style="height:${height}px">
   <cropper-image initial-fit="contain" rotatable scalable translatable></cropper-image>
   <cropper-shade hidden></cropper-shade>
   <cropper-handle action="select" plain></cropper-handle>
-  <cropper-selection initial-coverage="1"${aspectRatio} movable resizable zoomable>
+  <cropper-selection initial-coverage="1"${aspectRatio} min-inset="0" precise movable resizable zoomable>
     <cropper-grid role="grid" bordered covered></cropper-grid>
     <cropper-crosshair centered></cropper-crosshair>
     <cropper-handle action="move" theme-color="rgba(255, 255, 255, 0.35)"></cropper-handle>
@@ -686,22 +689,29 @@
 </cropper-canvas>`;
   }
 
-  // 把选框对齐到图片当前变换包围盒的 contain 边界（选框覆盖全幅）
+  // 把选框对齐到图片当前变换后的包围盒
   function syncSelectionToImage() {
     if (!cropper) return;
 
-    const bbox = getImageBBox();
+    const image = cropper.getCropperImage();
     const canvasEl = cropper.getCropperCanvas();
     const selection = cropper.getCropperSelection();
-    if (!bbox || !canvasEl || !selection) return;
+    if (!image || !canvasEl || !selection) return;
 
-    const cw = canvasEl.offsetWidth;
-    const ch = canvasEl.offsetHeight;
-    const scale = Math.min(cw / bbox[0], ch / bbox[1]);
-    const dispW = bbox[0] * scale;
-    const dispH = bbox[1] * scale;
+    const canvasRect = canvasEl.getBoundingClientRect();
+    const imageRect = image.getBoundingClientRect();
+    const size = selection.aspectRatio === 1 ? Math.max(imageRect.width, imageRect.height) : null;
+    const width = Math.min(size || imageRect.width, canvasEl.clientWidth);
+    const height = Math.min(size || imageRect.height, canvasEl.clientHeight);
+    const x = imageRect.left - canvasRect.left - canvasEl.clientLeft + (imageRect.width - width) / 2;
+    const y = imageRect.top - canvasRect.top - canvasEl.clientTop + (imageRect.height - height) / 2;
 
-    selection.$change((cw - dispW) / 2, (ch - dispH) / 2, dispW, dispH);
+    selection.$change(
+      Math.max(0, Math.min(x, canvasEl.clientWidth - width)),
+      Math.max(0, Math.min(y, canvasEl.clientHeight - height)),
+      width,
+      height
+    );
   }
 
   // cropper 库运行时加载：首次进入裁切时动态插 script，多 CDN 依次兜底，不依赖 @require
@@ -757,11 +767,14 @@
     previewImage.style.display = 'none';
     cropper = cropperLib.createCropper(previewImage, { template: buildCropperTemplate() });
 
+    const activeCropper = cropper;
     const cropperImage = cropper.getCropperImage();
     const cropperCanvas = cropper.getCropperCanvas();
     const selection = cropper.getCropperSelection();
     if (cropperImage) {
       cropperImage.$ready(() => {
+        if (cropper !== activeCropper || !isCropping) return;
+        cropperImage.$center();
         syncSelectionToImage();
         positionRotateHandle();
         updateSquarePreview();
@@ -786,9 +799,6 @@
       rotateHandle = null;
     }
 
-    syncSelectionToImage();
-    positionRotateHandle();
-    updateSquarePreview();
   }
 
   async function startCropping(e) {
@@ -866,6 +876,7 @@
     isRotating = false;
     previewImage.style.display = '';
     originalPreview.style.width = '';
+    originalPreview.style.minWidth = '';
     showEditButtons();
     rotateLBtn.style.display = 'none';
     rotateRBtn.style.display = 'none';
@@ -876,22 +887,6 @@
   // #endregion
 
   // #region 旋转功能
-  // 图片经当前变换后在画布坐标系中的轴对齐包围盒（含旋转与缩放）
-  function getImageBBox() {
-    const cropperImage = cropper && cropper.getCropperImage();
-    if (!cropperImage) return null;
-
-    const w0 = previewImage.naturalWidth;
-    const h0 = previewImage.naturalHeight;
-    if (!w0 || !h0) return null;
-
-    const [a, b, c, d] = cropperImage.$getTransform();
-    return [
-      Math.abs(a) * w0 + Math.abs(c) * h0,
-      Math.abs(b) * w0 + Math.abs(d) * h0,
-    ];
-  }
-
   // 选框导出尺寸：按变换缩放分量映射回近似自然分辨率
   function getExportDims() {
     const cropperImage = cropper && cropper.getCropperImage();
@@ -908,13 +903,14 @@
 
   // 图片当前的显示缩放（矩阵缩放分量）
   // 旋转手柄跟随选框顶边中点
-  function positionRotateHandle() {
+  function positionRotateHandle(event) {
     if (!rotateHandle || !cropper) return;
 
     const selection = cropper.getCropperSelection();
     if (!selection) return;
 
-    rotateHandle.style.transform = `translate(${selection.x + selection.width / 2 - 8}px, ${selection.y - 22}px)`;
+    const { x, y, width } = event && event.detail ? event.detail : selection;
+    rotateHandle.style.transform = `translate(${x + width / 2 - 8}px, ${Math.max(0, y - 22)}px)`;
   }
 
   // 拖拽手柄绕画布中心实时旋转（自定义手势，v2 未内置单指针旋转）
