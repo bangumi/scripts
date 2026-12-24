@@ -13,12 +13,23 @@ addStyle(css)
 
 const PRG = ['|', '/', '-', '\\']
 
-async function showCanvas(element: Element) {
+async function saveImage(element: Element) {
     const canvas = await element2Canvas(element)
-    const close = dom.create('div', { style: { height: canvas.style.height } })!
-    const main = dom.create('div', { id: 'kotori-report-canvas' }, close, canvas)!
-    close.addEventListener('click', () => main.remove())
-    document.body.appendChild(main)
+    const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => {
+            if (result) resolve(result)
+            else reject(new Error('生成图片失败'))
+        }, 'image/png')
+    })
+    const imageUrl = URL.createObjectURL(blob)
+    const download = dom.create('a', { href: imageUrl, download: 'bangumi-report.png' })
+    document.body.appendChild(download)
+    try {
+        download.click()
+    } finally {
+        download.remove()
+        setTimeout(() => URL.revokeObjectURL(imageUrl), 60_000)
+    }
 }
 function pw(v: number, m: number) {
     return { style: { width: (v * 100) / m + '%' } }
@@ -196,10 +207,18 @@ async function buildReport(options: YR & LTR & { isLifeTime: boolean }) {
     const save = dom.create('div', { class: 'save' })
     const report = dom.create('div', { id: 'kotori-report' }, close, scroll, save)
 
+    let saving = false
     const saveFn = async () => {
-        save.onclick = null
-        await showCanvas(content!)
-        save.onclick = saveFn
+        if (saving) return
+        saving = true
+        try {
+            await saveImage(content!)
+        } catch (error) {
+            console.error('保存年鉴图片失败', error)
+            alert('保存年鉴图片失败，请查看控制台了解详情。')
+        } finally {
+            saving = false
+        }
     }
     let ly = scroll.scrollTop || 0
     let my = ly
