@@ -1,4 +1,4 @@
-import { ItemDetialProp } from '.'
+import { type ItemDetialProp } from '.'
 import './Subject.css'
 
 function formatCnt(cnt: string) {

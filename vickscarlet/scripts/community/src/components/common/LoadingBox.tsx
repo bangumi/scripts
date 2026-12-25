@@ -1,4 +1,4 @@
-import { AsElement, Props as AsProps } from './AsElement'
+import { AsElement, type Props as AsProps } from './AsElement'
 import { cn } from '@/utils'
 import './LoadingBox.css'
 export type Props = AsProps & {

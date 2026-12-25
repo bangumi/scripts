@@ -1,4 +1,4 @@
-import { ItemDetialProp } from '.'
+import { type ItemDetialProp } from '.'
 import './Mono.css'
 
 export function MonoCard({

@@ -1,4 +1,4 @@
-import { ItemDetialProp } from '.'
+import { type ItemDetialProp } from '.'
 import './User.css'
 
 export function UserCard({ item }: ItemDetialProp<'user'>) {

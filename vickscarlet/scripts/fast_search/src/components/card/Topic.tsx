@@ -1,4 +1,4 @@
-import { ItemDetialProp } from '.'
+import { type ItemDetialProp } from '.'
 import { Time } from '@/components/Time'
 import './Topic.css'
 

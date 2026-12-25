@@ -1,4 +1,4 @@
-import { ItemDetialProp } from '.'
+import { type ItemDetialProp } from '.'
 import './Group.css'
 
 export function GroupCard({ item }: ItemDetialProp<'group'>) {
