@@ -20,7 +20,7 @@ export function EditableBoard({ value = '', onSave, actions = [], children, ...p
                 icon: <Confirm />,
                 tip: '确定',
                 action: () => {
-                    onSave?.(editValue)
+                    onSave?.(editValue)?.catch?.(console.error)
                     setEditing(false)
                 },
             },
@@ -31,7 +31,7 @@ export function EditableBoard({ value = '', onSave, actions = [], children, ...p
                     setEditValue(value)
                     setEditing(false)
                 },
-            }
+            },
         )
     } else {
         acts.push({

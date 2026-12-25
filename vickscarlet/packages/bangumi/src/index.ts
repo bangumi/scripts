@@ -13,7 +13,7 @@ export const whoami = (() => {
         let nid
         try {
             nid = window.CHOBITS_UID ?? window.parent.CHOBITS_UID ?? CHOBITS_UID ?? 0
-        } catch (e) {
+        } catch {
             nid = 0
         }
         const dockA = window.parent.document.querySelector<HTMLAnchorElement>('#dock li.first a')
@@ -37,7 +37,7 @@ export function isMe(id?: string | null) {
 export function getGh() {
     return document
         .querySelector<HTMLAnchorElement>(
-            'ul#badgeUserPanel > li > a[onclick="return confirm(\'登出 Bangumi 账户？\')"]'
+            'ul#badgeUserPanel > li > a[onclick="return confirm(\'登出 Bangumi 账户？\')"]',
         )
         ?.href.split('/')
         .pop()

@@ -6,8 +6,8 @@ export type HTMLElementEventMapKeys = keyof HTMLElementEventMap
 export type ElementEventMap<E extends Element> = E extends HTMLElement
     ? HTMLElementEventMap
     : E extends SVGElement
-    ? SVGElementEventMap
-    : Record<string, Event>
+      ? SVGElementEventMap
+      : Record<string, Event>
 
 export type Styles = Partial<Record<keyof CSSStyleDeclaration, string | number>>
 
@@ -44,8 +44,8 @@ export type KnownTagName = KnownHTMLName | KnownSvgTagName
 export type ElementFromTag<T extends KnownTagName> = T extends KnownHTMLName
     ? HTMLElementTagNameMap[T]
     : T extends KnownSvgTagName
-    ? SVGElementTagNameMap[T]
-    : Element
+      ? SVGElementTagNameMap[T]
+      : Element
 
 export type CreateSvgParams<K extends KnownSvgTagName = KnownSvgTagName> =
     | [K, Props<ElementFromTag<K>>, ...AppendSvgParams[]]
@@ -66,8 +66,8 @@ export type CreateHTMLParams<T extends KnownHTMLName = KnownHTMLName> =
 export type CreateParams<T extends KnownTagName = KnownTagName> = T extends KnownHTMLName
     ? CreateHTMLParams<T>
     : T extends KnownSvgTagName
-    ? CreateSvgParams<T>
-    : never
+      ? CreateSvgParams<T>
+      : never
 
 export type AppendParams =
     | string
@@ -118,7 +118,7 @@ export function setProps<E extends Element>(element: E, props: Props<E>): E {
         } else if (key === 'style' && typeof value === 'object') {
             setStyle(element as unknown as HTMLElement, value as Styles)
         } else if (key.startsWith('data-')) {
-            element.setAttribute(key, String(value))
+            if (typeof value != 'object') element.setAttribute(key, String(value))
         } else {
             element[key as keyof E] = value as E[keyof E]
         }

@@ -17,7 +17,7 @@ export interface Props {
 export function Bio({ data }: Props) {
     const ref = useRef<HTMLDivElement>(null)
     useEffect(() => {
-        if (ref.current) it(ref.current)
+        if (ref.current) it(ref.current).catch(console.error)
     }, [ref.current])
     useEffect(() => {
         if (!data?.bio || !ref.current) return

@@ -23,14 +23,8 @@
     "start": "vite",
     "test": "vitest"
   },
-  "devDependencies": {
+  "dependencies": {
     "@b38dev/bangumi": "workspace:*",
-    "@b38dev/dom": "workspace:*",
-    "typescript": "^5.9.3",
-    "vite": "^7.3.0",
-    "vite-plugin-monkey": "^7.1.4",
-    "vite-plugin-svgr": "^4.5.0",
-    "vite-tsconfig-paths": "^6.0.3",
-    "vitest": "^4.0.16"
+    "@b38dev/dom": "workspace:*"
   }
 }

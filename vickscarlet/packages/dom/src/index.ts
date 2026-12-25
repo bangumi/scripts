@@ -66,7 +66,7 @@ export function resizeObserver(callback: Parameters<Array<ResizeObserverEntry>['
 
 export function intersectionObserver(
     callback: Parameters<Array<IntersectionObserverEntry>['forEach']>[0],
-    options?: IntersectionObserverInit
+    options?: IntersectionObserverInit,
 ) {
     return new IntersectionObserver((entries) => entries.forEach(callback), options)
 }

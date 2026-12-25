@@ -40,7 +40,7 @@ export function StickyReply({ wrapper, before }: Props) {
                     onEnable={() => setSticky(true)}
                     onDisable={() => setSticky(false)}
                 />,
-                wrapper
+                wrapper,
             )}
         </div>
     )

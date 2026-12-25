@@ -160,10 +160,10 @@ async function main() {
             ])
             dom.append(item, info, actions)
             return item
-        })
+        }),
     )
     dom.append(container, todayDismissBtn, closeBtn, title, list)
     dom.append(document.body, container)
 }
 
-main()
+main().catch(console.error)

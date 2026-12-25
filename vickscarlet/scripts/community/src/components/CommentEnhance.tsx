@@ -37,16 +37,20 @@ export function CommentEnhance({ comment, owner, floor }: Props) {
         if (user === whoami()?.id) comment.classList.add('v-self')
         if (user === owner) comment.classList.add('v-owner')
         if (user === floor) comment.classList.add('v-floor')
-        getBlockeds().then((blockeds) => {
-            if (!blockeds.has(user)) return
-            setBlocked(true)
-            setCollapse(true)
-        })
-        getFriends().then((friends) => {
-            if (!friends.has(user)) return
-            comment.classList.add('v-friend')
-        })
-        waitElement(comment, '.post_actions').then(setActions)
+        getBlockeds()
+            .then((blockeds) => {
+                if (!blockeds.has(user)) return
+                setBlocked(true)
+                setCollapse(true)
+            })
+            .catch(console.error)
+        getFriends()
+            .then((friends) => {
+                if (!friends.has(user)) return
+                comment.classList.add('v-friend')
+            })
+            .catch(console.error)
+        waitElement(comment, '.post_actions').then(setActions).catch(console.error)
     }, [comment])
     useEffect(() => {
         if (collapse) comment.classList.add('v-collapse')
@@ -106,7 +110,7 @@ export function CommentEnhance({ comment, owner, floor }: Props) {
                 {showPanel &&
                     createPortal(
                         <UserPanel id={user} onClose={() => setShowPanel(false)} />,
-                        document.body
+                        document.body,
                     )}
             </ul>
         </div>

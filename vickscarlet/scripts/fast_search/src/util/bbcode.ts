@@ -87,13 +87,13 @@ export const options = {
 export const preset = presetReact.extend<PresetTagsDefinition>((tags) => ({
     ...tags,
     user: (node) => {
-        const id = Object.values(node.attrs || {})[0]
-        const content = `@${node.content}`
+        const id = Object.values(node.attrs || {})[0] as string
+        const content = `@${node.content as string}`
         if (!id) return { tag: 'span', content }
         return { tag: 'a', href: `/user/${id}`, content }
     },
     size: (node) => {
-        const size = Object.values(node.attrs || {})[0]
+        const size = Object.values(node.attrs || {})[0] as string
         const fontSize = size ? size + 'px' : '1em'
         node.attrs = {}
         return {

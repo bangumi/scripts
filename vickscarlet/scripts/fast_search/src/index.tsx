@@ -7,5 +7,5 @@ document.body.appendChild(container)
 createRoot(container).render(
     <StrictMode>
         <App timeout={500} />
-    </StrictMode>
+    </StrictMode>,
 )

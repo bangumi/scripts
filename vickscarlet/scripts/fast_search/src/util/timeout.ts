@@ -1,7 +1,7 @@
 export async function timeout(
     task: () => Promise<any>,
     ms: number,
-    getCancle?: (cancle: () => void) => void
+    getCancle?: (cancle: () => void) => void,
 ) {
     return new Promise<void>((resolve, reject) => {
         const rj = setTimeout(() => reject(), ms + 50)

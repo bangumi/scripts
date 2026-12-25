@@ -2,5 +2,8 @@ packages:
   - scripts/*
   - packages/*
 
-ignoredBuiltDependencies:
-  - esbuild
+allowBuilds:
+  esbuild: false
+
+minimumReleaseAgeExclude:
+  - vite@8.4.6

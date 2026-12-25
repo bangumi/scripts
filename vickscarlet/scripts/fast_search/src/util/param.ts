@@ -6,7 +6,7 @@ export function toBoolean(value: string | undefined): boolean {
 export function toURLSearchParams(
     parameters: Record<string, string | number | boolean | undefined | string[]>,
     parameters2?: Record<string, string | number | boolean | undefined | string[]>,
-    boolValues = ['1', '0']
+    boolValues = ['1', '0'],
 ): URLSearchParams {
     const params = new URLSearchParams()
     const allParams = parameters2 ? { ...parameters, ...parameters2 } : parameters
@@ -14,7 +14,7 @@ export function toURLSearchParams(
         const value = allParams[key]
         if (value !== undefined) {
             if (typeof value === 'boolean') {
-                params.append(key, value ? boolValues[0] : boolValues[1])
+                params.append(key, value ? boolValues[0]! : boolValues[1]!)
             } else if (Array.isArray(value)) {
                 if (value.length > 0) params.append(key, value.join(' '))
             } else {
@@ -58,12 +58,12 @@ export type Schema<T extends Record<string, SchemaRule>> = {
 export type RuleToType<R extends SchemaRule> = R extends { type: 'boolean' }
     ? boolean
     : R extends { type: 'number' }
-    ? number
-    : R extends { type: 'string' }
-    ? string
-    : R extends { type: 'enum'; values: readonly (infer V)[] }
-    ? V
-    : never
+      ? number
+      : R extends { type: 'string' }
+        ? string
+        : R extends { type: 'enum'; values: readonly (infer V)[] }
+          ? V
+          : never
 
 export type IsOptional<T> = 'optional' extends keyof T ? true : false
 export type OptionalKeys<S> = {
@@ -79,13 +79,13 @@ export type RenameKey<K extends PropertyKey, R> = R extends { rename: infer N ex
     ? N
     : K
 export type SchemaToType<S extends Record<string, SchemaRule>> = {
-    -readonly [K in keyof S as IsOptional<S[K]> extends true
-        ? never
-        : RenameKey<K, S[K]>]: RuleToType<S[K]>
+    -readonly [
+        K in keyof S as IsOptional<S[K]> extends true ? never : RenameKey<K, S[K]>
+    ]: RuleToType<S[K]>
 } & {
-    -readonly [K in keyof S as IsOptional<S[K]> extends true
-        ? RenameKey<K, S[K]>
-        : never]?: RuleToType<S[K]>
+    -readonly [
+        K in keyof S as IsOptional<S[K]> extends true ? RenameKey<K, S[K]> : never
+    ]?: RuleToType<S[K]>
 }
 
 export interface ParseError {
@@ -104,7 +104,7 @@ export type ParseResult<T> = ParseError | ParseSuccess<T>
 const schemaMapCache = new WeakMap<Schema<any>, Map<string, string>>()
 
 function getSchemaMap<T extends Record<string, SchemaRule>, S extends Schema<T>>(
-    schema: S
+    schema: S,
 ): Map<string, keyof S> {
     let map = schemaMapCache.get(schema)
     if (map) return map
@@ -124,7 +124,7 @@ function getSchemaMap<T extends Record<string, SchemaRule>, S extends Schema<T>>
 
 export function parse<T extends Record<string, SchemaRule>, S extends Schema<T>>(
     raw: Record<string, string>,
-    schema: S
+    schema: S,
 ): ParseResult<SchemaToType<S>> {
     const map = getSchemaMap<T, S>(schema)
     const data: any = {}
@@ -132,7 +132,7 @@ export function parse<T extends Record<string, SchemaRule>, S extends Schema<T>>
     for (const k in raw) {
         const key = map.get(k) as string
         if (!key) return { success: false, err: 'key', type: 'string', key: k }
-        const rule = schema[key]
+        const rule = schema[key]!
         const rawValue = raw[k]
         const finalKey = rule.rename || key
 

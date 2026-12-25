@@ -13,7 +13,7 @@ import css from './index.css?inline'
         const small = node.querySelector<HTMLElement>('small:has(>a.floor-anchor)')
         if (!small) return
         const [f, t] = small.textContent!.split(' - ')
-        posts.push([new Date(t).getTime(), t, id, f])
+        posts.push([new Date(t!).getTime(), t!, id, f!])
     })
     posts.sort(([a], [b]) => a - b)
     const day = 24 * 60 * 60 * 1000

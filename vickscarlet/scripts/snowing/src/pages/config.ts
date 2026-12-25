@@ -21,7 +21,7 @@ export interface RangeValue {
 function bindThumb(
     slider: HTMLElement,
     thumbs: HTMLElement[],
-    onChange: (value: number, pos: number) => void
+    onChange: (value: number, pos: number) => void,
 ) {
     const rect = () => slider.getBoundingClientRect()
     const isDouble = !!thumbs[1]

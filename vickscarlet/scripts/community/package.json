@@ -32,20 +32,12 @@
   },
   "devDependencies": {
     "@svgr/plugin-svgo": "^8.1.0",
-    "@types/jquery": "^3.5.33",
+    "@types/jquery": "^4.0.1",
     "@types/jquery.nicescroll": "^3.7.5",
-    "@types/react": "^19.2.2",
-    "@types/react-custom-scrollbars": "^4.0.13",
-    "@types/react-dom": "^19.2.2",
-    "@vitejs/plugin-react": "^5.0.4",
-    "react": "^19.2.0",
-    "react-custom-scrollbars": "^4.2.1",
-    "react-dom": "^19.2.0",
-    "typescript": "^5.9.3",
-    "vite": "^7.1.10",
-    "vite-plugin-monkey": "^7.1.4",
-    "vite-plugin-svgr": "^4.5.0",
-    "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^3.2.4"
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

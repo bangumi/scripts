@@ -71,7 +71,7 @@ class Cache {
         if (i == 0) return true
         // 在热点中
         if (i > 0) {
-            const up = this.#hotList[i - 1]
+            const up = this.#hotList[i - 1]!
             // 需要重排
             if (counter.cnt > up.cnt) this.#hotList.sort((a, b) => b.cnt - a.cnt)
             return true
@@ -167,7 +167,7 @@ class Collection {
 
     async transaction<T>(
         handler: (store: IDBObjectStore) => Promise<IDBRequest<T>> | IDBRequest<T>,
-        mode?: 'readonly' | 'readwrite'
+        mode?: 'readonly' | 'readwrite',
     ) {
         return this.#master.transaction(
             this.#collection,
@@ -178,7 +178,7 @@ class Collection {
                     request.addEventListener('success', () => resolve(request.result))
                 })
             },
-            mode
+            mode,
         )
     }
 
@@ -218,16 +218,16 @@ class Collection {
             }
             this.#cache.update(key as string, data)
         }
-        return this.transaction((store) => store.put(data), 'readwrite').then((_) => true)
+        return this.transaction((store) => store.put(data), 'readwrite').then(() => true)
     }
 
     async delete(key: IDBValidKey | IDBKeyRange) {
-        return this.transaction((store) => store.delete(key), 'readwrite').then((_) => true)
+        return this.transaction((store) => store.delete(key), 'readwrite').then(() => true)
     }
 
     async clear() {
         if (this.#cache) this.#cache.clear()
-        return this.transaction((store) => store.clear(), 'readwrite').then((_) => true)
+        return this.transaction((store) => store.clear(), 'readwrite').then(() => true)
     }
 }
 
@@ -252,7 +252,7 @@ export class Database {
         this.#db = await new Promise((resolve, reject) => {
             const request = window.indexedDB.open(this.#dbName, this.#version)
             request.addEventListener('error', () =>
-                reject({ type: 'error', message: request.error })
+                reject({ type: 'error', message: request.error }),
             )
             request.addEventListener('blocked', () => {
                 const message = this.#blocked?.message || 'indexedDB is blocked'
@@ -281,16 +281,23 @@ export class Database {
     async transaction<T>(
         collection: string,
         handler: (store: IDBObjectStore) => Promise<T>,
-        mode: 'readwrite' | 'readonly' = 'readonly'
+        mode: 'readwrite' | 'readonly' = 'readonly',
     ) {
         if (!this.#db) await this.init()
-        return new Promise<T>(async (resolve, reject) => {
-            const transaction = this.#db!.transaction(collection, mode)
-            const store = transaction.objectStore(collection)
-            const result = await handler(store)
-            transaction.addEventListener('error', (e) => reject(e))
-            transaction.addEventListener('complete', () => resolve(result))
+        const transaction = this.#db!.transaction(collection, mode)
+        const store = transaction.objectStore(collection)
+
+        const completePromise = new Promise<void>((resolve, reject) => {
+            transaction.addEventListener('complete', () => resolve())
+            transaction.addEventListener('error', () => reject(transaction.error))
+            transaction.addEventListener('abort', () =>
+                reject(transaction.error ?? new DOMException('Transaction aborted', 'AbortError')),
+            )
         })
+
+        const result = await handler(store)
+        await completePromise
+        return result
     }
 
     async get<T>(collection: string, key: IDBValidKey | IDBKeyRange, index?: string) {
@@ -301,7 +308,7 @@ export class Database {
         collection: string,
         key?: IDBValidKey | IDBKeyRange,
         count?: number,
-        index?: string
+        index?: string,
     ) {
         return this.#collections.get(collection)!.getAll<T>(key, count, index)
     }
@@ -310,7 +317,7 @@ export class Database {
         collection: string,
         key?: IDBValidKey | IDBKeyRange,
         count?: number,
-        index?: string
+        index?: string,
     ) {
         return this.#collections.get(collection)!.getAllKeys(key, count, index)
     }

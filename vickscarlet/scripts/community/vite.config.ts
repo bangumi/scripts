@@ -1,13 +1,11 @@
 import { defineConfig } from 'vite'
-import monkey, { MonkeyUserScript } from 'vite-plugin-monkey'
+import monkey, { type MonkeyUserScript } from 'vite-plugin-monkey'
 import svgr from 'vite-plugin-svgr'
-import tsconfigPaths from 'vite-tsconfig-paths'
 import pkg from './package.json'
 
 // https://vite.dev/config/
 export default defineConfig({
     plugins: [
-        tsconfigPaths(),
         svgr(),
         monkey({
             entry: pkg.main,
@@ -23,7 +21,8 @@ export default defineConfig({
             },
         }),
     ],
-    root: '.',
+    resolve: { tsconfigPaths: true },
+    base: './',
     build: {
         emptyOutDir: false,
         target: 'es2022',

@@ -24,23 +24,30 @@ export function UserPanel({ id, onClose }: UserPanelProps) {
     const [chart, setChart] = useState<ChartData | null>(null)
     const [bio, setBio] = useState<BioData | null>(null)
     useEffect(() => {
-        if (ref.current) it(ref.current)
-    }, [ref.current])
+        const el = ref.current
+        if (!el) return
+        it(el).catch(console.error)
+        const observer = new ResizeObserver(() => resize(el))
+        observer.observe(el)
+        return () => observer.disconnect()
+    }, [])
     useEffect(() => {
-        homepage(id).then((data) => {
-            if (!data) return
-            const { type, name, src, nid, gh, stats, chart, bio } = data
-            setAvatar({ id, name, src })
-            setActions({ type, id, nid, gh })
-            setStats(stats)
-            setChart(chart)
-            setBio({ bio, background: `url(${src})` })
-        })
+        homepage(id)
+            .then((data) => {
+                if (!data) return
+                const { type, name, src, nid, gh, stats, chart, bio } = data
+                setAvatar({ id, name, src })
+                setActions({ type, id, nid, gh })
+                setStats(stats)
+                setChart(chart)
+                setBio({ bio, background: `url(${src})` })
+            })
+            .catch(console.error)
     }, [id])
     return (
         <div id="community-helper-user-panel">
             <div className="v-close-mask" onClick={onClose}></div>
-            <div className="v-container" ref={ref} onResize={() => resize(ref.current)}>
+            <div className="v-container" ref={ref}>
                 <Avatar data={avatar} />
                 <Actions data={actions} />
                 <Stats data={stats} />

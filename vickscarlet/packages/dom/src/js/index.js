@@ -28,7 +28,7 @@ export function setProps(element, props) {
         if (key === 'events') {
             if (Array.isArray(value)) {
                 events.push(...value)
-            } else {
+            } else if (typeof value === 'object') {
                 for (const event in value) {
                     events.push([event, value[event]])
                 }

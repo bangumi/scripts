@@ -2,7 +2,7 @@ import { callNow, callWhenDone } from '@b38dev/util'
 import { dom } from '@b38dev/dom'
 import { addStyle, removeAllChildren } from '@b38dev/dom'
 import { Event } from '@b38dev/event'
-import { database, db } from './database'
+import { type database, db } from './database'
 import { formatSubType, SubTypes, Types, uid } from './config'
 import { countMap, easeOut, groupBy, groupCount, timeFormat } from './utils'
 import { element2Canvas } from './third-party'
@@ -64,7 +64,7 @@ function buildTotalTime({ total, normal, guess, unknown }: BTO): dom.AppendParam
 function buildIncludes(list: Iterable<[SubTypes, number]>, type: Types) {
     type FormattedItem = [string, number]
     const l = Array.from(list).map<FormattedItem>(([k, v]) => [formatSubType(k, type), v])
-    const total = l.reduce((sum, [_, v]) => sum + v, 0)
+    const total = l.reduce((sum, [, v]) => sum + v, 0)
     l.unshift(['总计', total])
     l.sort((a, b) => b[1] - a[1])
     const format = (k: string, v: number) => k + ':' + ('' + v).padStart(5, ' ') + Types[type].unit
@@ -135,12 +135,12 @@ async function buildLifeTimeReport({ type, tag, subTypes, totalTime: ttt }: LTR)
     const countList = buildBarList(
         groupCount<number>(list, 'month', countMap(12))
             .entries()
-            .map(([k, v]) => [v, k + 1 + '月', k])
+            .map(([k, v]) => [v, k + 1 + '月', k]),
     )
     const starList = buildBarList(
         groupCount<number>(list, 'star', countMap(11))
             .entries()
-            .map(([k, v]) => [v, k ? k + '星' : '未评分', k])
+            .map(([k, v]) => [v, k ? k + '星' : '未评分', k]),
     )
     const barGroup = ['div', { class: 'bar-group' }, countList, starList] as dom.AppendParams
     const yearCover = [
@@ -178,12 +178,12 @@ async function buildYearReport({ year, type, tag, subTypes, totalTime: t }: YR) 
     const countList = buildBarList(
         groupCount(list, 'month', countMap(12))
             .entries()
-            .map(([k, v]) => [v, k + 1 + '月', k])
+            .map(([k, v]) => [v, k + 1 + '月', k]),
     ) as dom.AppendParams
     const starList = buildBarList(
         groupCount(list, 'star', countMap(11))
             .entries()
-            .map(([k, v]) => [v, k ? k + '星' : '未评分', k])
+            .map(([k, v]) => [v, k ? k + '星' : '未评分', k]),
     ) as dom.AppendParams
     const barGroup = ['div', { class: 'bar-group' }, countList, starList] as dom.AppendParams
 
@@ -223,7 +223,7 @@ async function buildReport(options: YR & LTR & { isLifeTime: boolean }) {
     let ly = scroll.scrollTop || 0
     let my = ly
     let ey = ly
-    let interval = 0
+    let interval: ReturnType<typeof setInterval> | null = null
     const scrollFn = (iey: number) => {
         ey = Math.max(Math.min(iey, scroll.scrollHeight - scroll.offsetHeight), 0)
         ly = my
@@ -231,8 +231,8 @@ async function buildReport(options: YR & LTR & { isLifeTime: boolean }) {
         let times = 1
         interval = setInterval(() => {
             if (times > 50) {
-                clearInterval(interval)
-                interval = 0
+                if (interval) clearInterval(interval)
+                interval = null
                 return
             }
             my = easeOut(times, ly, ey, 50)
@@ -289,8 +289,8 @@ function buildMenu() {
         'select',
         {},
         ...Object.entries(Types).map(
-            ([_, { value, name }]) => ['option', { value }, name] as dom.CreateParams
-        )
+            ([, { value, name }]) => ['option', { value }, name] as dom.CreateParams,
+        ),
     )
     const tagSelect = dom.create('select', ['option', { value: '' }, '不筛选'])
     const btnGo = dom.create('div', { class: ['v-report-btn', 'primary'] }, '生成')
@@ -313,7 +313,7 @@ function buildMenu() {
         'fieldset',
         ['legend', '选择包括的状态'],
         ...Object.entries(SubTypes).map(
-            ([_, { value, name, checked }]) =>
+            ([, { value, name, checked }]) =>
                 [
                     'div',
                     { 'data-value': value },
@@ -328,8 +328,8 @@ function buildMenu() {
                         },
                     ],
                     ['label', { htmlFor: 'yst_' + value }, name],
-                ] as dom.CreateParams
-        )
+                ] as dom.CreateParams,
+        ),
     )
     const eventInfo = dom.create('li')
     const menu = dom.create(
@@ -340,7 +340,7 @@ function buildMenu() {
         ['li', tagField],
         ['li', subtypeField],
         ['li', btnGroup],
-        eventInfo
+        eventInfo,
     )
 
     Event.on(
@@ -378,9 +378,9 @@ function buildMenu() {
                         if (!pz) return
                         eventInfo.innerText =
                             `正在解析[${formatSubType(subtype, type)}] (` +
-                            (data.p - zone[0] + 1) +
+                            (data.p - zone[0]! + 1) +
                             '/' +
-                            (zone[1] - zone[0] + 1) +
+                            (zone[1]! - zone[0]! + 1) +
                             ')(' +
                             (subtypes.indexOf(subtype) + 1) +
                             '/' +
@@ -404,7 +404,7 @@ function buildMenu() {
                         return
                 }
             }
-        })()
+        })(),
     )
 
     lifeTimeCheck.addEventListener('change', () => {
@@ -429,10 +429,10 @@ function buildMenu() {
             tagSelect.append(dom.create('option', { value: '' }, '不筛选'))
             dom.append(
                 tagSelect,
-                ...tags.map((t) => ['option', { value: t }, t] as dom.AppendParams)
+                ...tags.map((t) => ['option', { value: t }, t] as dom.AppendParams),
             )
             if (tags.includes(last)) tagSelect.value = last
-        })
+        }),
     )
     btnGo.addEventListener(
         'click',
@@ -441,7 +441,7 @@ function buildMenu() {
             await buildReport({
                 type,
                 subTypes: Array.from(
-                    subtypeField.querySelectorAll<HTMLInputElement>('input:checked')
+                    subtypeField.querySelectorAll<HTMLInputElement>('input:checked'),
                 ).map((e) => e.value as SubTypes),
                 isLifeTime: lifeTimeCheck.checked,
                 totalTime: type === 'anime' && totalTimeCheck.checked,
@@ -449,7 +449,7 @@ function buildMenu() {
                 tag: tagSelect.value,
             })
             menuToggle()
-        })
+        }),
     )
     btnClr.addEventListener(
         'click',
@@ -459,7 +459,7 @@ function buildMenu() {
             await db.clear('pages')
             clearInterval(id)
             btnClr.innerText = '清理缓存'
-        })
+        }),
     )
 
     document.body.appendChild(menu)
@@ -480,8 +480,8 @@ function menuToggle() {
     const btn = dom.create(
         'a',
         { class: 'chiiBtn', href: 'javascript:void(0)', title: '生成年鉴' },
-        ['span', '生成年鉴']
+        ['span', '生成年鉴'],
     )!
     btn.addEventListener('click', menuToggle)
     document.querySelector('#headerProfile .actions')!.append(btn)
-})()
+})().catch(console.error)

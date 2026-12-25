@@ -12,7 +12,7 @@
         ],
     })
     const likes = Array.from(
-        document.querySelectorAll('#columnInSubjectA > .clearit .likes_grid a.item')
+        document.querySelectorAll('#columnInSubjectA > .clearit .likes_grid a.item'),
     ).map((e) => {
         const url = e.querySelector<HTMLSpanElement>('.emoji')!.style.backgroundImage.split('"')[1]
         const count = Number(e.querySelector<HTMLSpanElement>('.num')!.innerText)
@@ -84,7 +84,7 @@
             this.xy = [Math.cos(angle), Math.sin(angle)]
             this.total = Math.sqrt((target[0] - start[0]) ** 2 + (target[1] - start[1]) ** 2)
         }
-        update(ctx: CanvasRenderingContext2D, _: number) {
+        update(ctx: CanvasRenderingContext2D) {
             const dt = (Date.now() - this.time) / 4
             const s = displacement(this.speed, this.acceleration, dt)
             if (s > this.total) return this.end()
@@ -193,10 +193,10 @@
                         this.pixel,
                         0,
                         Math.PI * 2,
-                        false
+                        false,
                     )
-                    const [r, g, b, a] = data[h * this.size + w]
-                    const alpha = a * this.alpha
+                    const [r, g, b, a] = data[h * this.size + w]!
+                    const alpha = a! * this.alpha
                     ctx.closePath()
                     ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + alpha * 0.1 + ')'
                     ctx.fill()
@@ -229,10 +229,10 @@
                     for (let h = 0; h < imgHeight; h += 1) {
                         for (let w = 0; w < imgWidth; w += 1) {
                             let position = (imgWidth * h + w) * 4
-                            let r = imgData.data[position],
-                                g = imgData.data[position + 1],
-                                b = imgData.data[position + 2],
-                                a = imgData.data[position + 3]
+                            let r = imgData.data[position]!
+                            let g = imgData.data[position + 1]!
+                            let b = imgData.data[position + 2]!
+                            let a = imgData.data[position + 3]!
                             datas.push([r, g, b, a])
                         }
                     }
@@ -301,7 +301,7 @@
                     rand(this.lineWidth, this.lineWidth + 3) / 2,
                     0,
                     Math.PI * 2,
-                    false
+                    false,
                 )
                 ctx.closePath()
                 let randAlpha = rand(50, 100) / 100
@@ -391,7 +391,7 @@
         time = Date.now()
         constructor() {
             const actions = document.querySelector(
-                '#columnInSubjectA > .clearit .topic_actions .post_actions'
+                '#columnInSubjectA > .clearit .topic_actions .post_actions',
             )
             const btn = document.createElement('div')
             btn.classList.add('action')
@@ -427,16 +427,16 @@
         }
         async init(likes: [string, number][]) {
             await Like.init(likes.map(([url]) => url))
-            const delays = new Array(likes.map(([_, c]) => c).reduce((t, c) => t + c, 0))
+            const delays = new Array(likes.map(([, c]) => c).reduce((t, c) => t + c, 0))
                 .fill(0)
-                .map((_) => Math.ceil(rand(0, 9)))
-            for (let i = 1; i < delays.length; i++) delays[i] += delays[i - 1]
+                .map(() => Math.ceil(rand(0, 9)))
+            for (let i = 1; i < delays.length; i++) delays[i]! += delays[i - 1]!
             delays.sort(() => Math.random() - 0.5)
             let total = 0
             for (const [url, count] of likes) {
                 let i = count
                 while (i--) {
-                    this.launch(url, Math.min(Math.ceil(delays[total++]), 1200))
+                    this.launch(url, Math.min(Math.ceil(delays[total++]!), 1200))
                 }
             }
         }
@@ -482,5 +482,5 @@
     }
     const fireworks = new Fireworks()
     if (localStorage.getItem('likes-firework-autoplay') == 'no') return
-    fireworks.init(likes)
+    fireworks.init(likes).catch(console.error)
 })()

@@ -7,10 +7,7 @@ export type Props = AsProps & {
 
 export function LoadingBox({ loading, children, className, ...others }: Props) {
     return (
-        <AsElement
-            className={cn(loading && 'v-loading', className)}
-            {...others}
-        >
+        <AsElement className={cn(loading && 'v-loading', className)} {...others}>
             {children}
             {loading && <div className="v-loading-item" />}
         </AsElement>

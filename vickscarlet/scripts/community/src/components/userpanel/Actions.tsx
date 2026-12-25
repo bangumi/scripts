@@ -40,7 +40,7 @@ export function Actions({ data }: Props) {
         setIsGuest(data.type == 'guest')
         setIsSelf(data.type == 'self')
         setConnected(data.type == 'friend')
-        isBlocked(data.id).then(setBlocked)
+        isBlocked(data.id).then(setBlocked).catch(console.error)
     }, [data])
     if (!data) return <Board className="v-actions" loading />
 

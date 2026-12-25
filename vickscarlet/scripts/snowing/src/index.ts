@@ -126,7 +126,7 @@ async function main() {
         const { vertices, ids, types, texIndices } = getVertexAttribData(
             config.total,
             config.ratio,
-            count
+            count,
         )
         bufferAttrib(vertices, 'a_pos', 2)
         bufferAttrib(ids, 'a_id', 1)

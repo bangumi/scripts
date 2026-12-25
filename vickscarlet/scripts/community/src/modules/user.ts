@@ -1,4 +1,4 @@
-import { db, database } from '@/modules/database'
+import { db, type database } from '@/modules/database'
 import { whoami } from '@b38dev/bangumi'
 import { newTab } from '@b38dev/dom'
 import { fetchUserNameHistory, isExpired } from '@/api/index'
@@ -20,7 +20,7 @@ export const getBlockeds = (() => {
         const pedding = new Promise<Set<string>>((resolve) => p.push(resolve))
         if (!peddings) {
             peddings = p
-            queryDB()
+            queryDB().catch(console.error)
         }
         return pedding
     }
@@ -217,14 +217,14 @@ export async function homepage(id: string) {
     if (me!.nid == 0) return { type: 'guest', name, src, bio, stats, chart } as HomePage
     if (me!.id == id) return { type: 'self', name, src, bio, stats, chart } as HomePage
     const actions = nameSingle!.querySelectorAll<HTMLAnchorElement>(
-        '#headerProfile .actions a.chiiBtn'
+        '#headerProfile .actions a.chiiBtn',
     )
 
-    const nid = actions[1].href.split('/').pop()?.replace('.chii', '') ?? ''
-    const friend = actions[0].innerText == '解除好友'
+    const nid = actions[1]!.href.split('/').pop()?.replace('.chii', '') ?? ''
+    const friend = actions[0]!.innerText == '解除好友'
     const gh = friend
-        ? actions[0].getAttribute('onclick')?.split(',').pop()?.split(/['"]/)[1]
-        : actions[0].href.split('gh=').pop()
+        ? actions[0]!.getAttribute('onclick')?.split(',').pop()?.split(/['"]/)[1]
+        : actions[0]!.href.split('gh=').pop()
     const type = friend ? 'friend' : 'normal'
     return { type, name, src, bio, nid, gh: gh ?? '', stats, chart } as HomePage
 }
@@ -255,7 +255,7 @@ export async function getTags(id: string) {
 export async function setTagsByString(id: string, tags: string) {
     return setTags(
         id,
-        tags.split('\n').map((tag) => tag.trim())
+        tags.split('\n').map((tag) => tag.trim()),
     )
 }
 
@@ -278,13 +278,13 @@ export async function setTags(id: string, tags: Iterable<string>) {
 }
 
 export function goHome(id: string) {
-    newTab('/user/' + id)
+    newTab('/user/' + id).catch(console.error)
 }
 
 export function goPm(nid: string) {
-    newTab('/pm/compose/' + nid + '.chii')
+    newTab('/pm/compose/' + nid + '.chii').catch(console.error)
 }
 
 export function goLogin() {
-    newTab('/login')
+    newTab('/login').catch(console.error)
 }

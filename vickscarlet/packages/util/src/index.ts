@@ -1,4 +1,4 @@
-export function callWhenDone(fn: () => Promise<any> | any) {
+export function callWhenDone<T>(fn: () => Promise<T> | T) {
     let done = true
     return async () => {
         if (!done) return
@@ -16,7 +16,7 @@ export function callNow(fn: () => any) {
 export function map<T, I, L extends Iterable<I>>(
     list: L,
     fn: (item: I, index: number, list: L) => T,
-    ret: T[] = []
+    ret: T[] = [],
 ) {
     let i = 0
     for (const item of list) {

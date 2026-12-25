@@ -25,15 +25,7 @@
   },
   "dependencies": {
     "@b38dev/bangumi": "workspace:^",
-    "@b38dev/dom": "workspace:^",
-    "@b38dev/database": "workspace:^"
-  },
-  "devDependencies": {
-    "typescript": "^5.9.3",
-    "vite": "^7.2.4",
-    "vite-plugin-monkey": "^7.1.4",
-    "vite-plugin-svgr": "^4.5.0",
-    "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^4.0.13"
+    "@b38dev/database": "workspace:^",
+    "@b38dev/dom": "workspace:^"
   }
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Command, type Notify, parseQuery, search, SearchQuery } from '@/api'
+import type { Command, Notify, SearchQuery } from '@/api'
+import { parseQuery, search } from '@/api'
 import { SearchItemList, type SearchItemListProps } from '@/components/SearchItemList'
 import Tips from '@/components/CommandTips'
 import Banner from '@/components/Banner'
@@ -116,7 +117,7 @@ export function App(props: SearchToolProps) {
                     await tryNext()
                 },
                 ms,
-                setCancelSearch
+                setCancelSearch,
             )
         }
         return timeout(
@@ -135,7 +136,7 @@ export function App(props: SearchToolProps) {
                 await tryNext(null, 50, true)
             },
             ms,
-            setCancelSearch
+            setCancelSearch,
         )
     }
     const onScroll = () => tryNext()
@@ -150,7 +151,9 @@ export function App(props: SearchToolProps) {
         const parsed = parseQuery(value)
         handleNotify(parsed)
         if (!parsed.success) return
-        tryNext({ key: value, query: parsed.data, init: false }, props.timeout ?? 300)
+        tryNext({ key: value, query: parsed.data, init: false }, props.timeout ?? 300).catch(
+            console.error,
+        )
     }
 
     useEffect(() => {

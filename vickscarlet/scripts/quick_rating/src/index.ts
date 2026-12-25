@@ -52,9 +52,9 @@ import css from './index.css?inline'
             const starstop = info.querySelector<HTMLAnchorElement>('.starstop-s')
             if (starstop) starstop.style.display = 'none'
             const id = item.id.substring(5)
-            const star = (parseInt(starstop?.children[0].className.substring(15)!) || 0) + ''
+            const star = (parseInt(starstop?.children[0]!.className.substring(15) ?? '0') || 0) + ''
             const starRatingElement = quickStarRating(id, star, gh)
             info.prepend(starRatingElement)
-        }
+        },
     )
 })()

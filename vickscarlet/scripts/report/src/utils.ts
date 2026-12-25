@@ -40,7 +40,7 @@ export function groupBy<K = any, T = any>(list: Iterable<T>, group: string | Gro
 export function groupCount<K = any, T = any>(
     list: Iterable<T>,
     group: string | Grouper<K, T>,
-    groups = new Map<K, number>()
+    groups = new Map<K, number>(),
 ) {
     for (const item of list) {
         const key =

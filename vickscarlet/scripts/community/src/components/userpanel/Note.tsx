@@ -14,13 +14,15 @@ export function Note({ id, onChange }: Props) {
     const [content, setContent] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
     useEffect(() => {
-        if (ref.current) it(ref.current)
+        if (ref.current) it(ref.current).catch(console.error)
     }, [ref.current])
     useEffect(() => {
-        getNote(id).then((content) => {
-            setLoading(false)
-            setContent(content)
-        })
+        getNote(id)
+            .then((content) => {
+                setLoading(false)
+                setContent(content)
+            })
+            .catch(console.error)
     }, [id])
     useEffect(() => {
         resize(ref.current)

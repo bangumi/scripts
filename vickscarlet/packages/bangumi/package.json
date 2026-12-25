@@ -2,10 +2,11 @@
   "name": "@b38dev/bangumi",
   "version": "1.0.0",
   "description": "Util",
+  "type": "module",
   "main": "./src/index.ts",
   "author": "Vick Scarlet(vick@syaro.io)",
   "license": "MIT",
   "devDependencies": {
-    "@types/jquery": "^3.5.33"
+    "@types/jquery": "^4.0.1"
   }
 }

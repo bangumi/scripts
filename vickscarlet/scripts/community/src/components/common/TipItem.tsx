@@ -1,5 +1,5 @@
 import { cn } from '@/utils'
-import { AsElement, Props as AsProps } from './AsElement'
+import { AsElement, type Props as AsProps } from './AsElement'
 import './TipItem.css'
 
 export type Props = AsProps & {

@@ -1,5 +1,5 @@
 import type { SearchQueryWithPage, CommandValue, ApiProviders, Result, PageExtra } from '.'
-import { SchemaToType, toURLSearchParams } from '@/util/param'
+import { type SchemaToType, toURLSearchParams } from '@/util/param'
 import { fetchJson } from '.'
 /**
  * @link https://bgm.ry.mk/search/docs
@@ -270,7 +270,7 @@ async function rymkFetch<C extends RymkCommand>(
     api: string,
     params: URLSearchParams,
     page = 1,
-    limit = 20
+    limit = 20,
 ): Promise<Result<{ items: RymkItemMap[C]['item'][]; extra: Extra }>> {
     params.append('limit', limit.toString())
     if (page > 1) params.append('offset', (page - 1) * limit + '')
@@ -284,7 +284,7 @@ async function rymkFetch<C extends RymkCommand>(
                 <>
                     <h1>🤔Api出错</h1>
                     <h3>
-                        <code>{res.data.detail[0].msg}</code>
+                        <code>{res.data.detail[0]?.msg}</code>
                     </h3>
                 </>
             ),
@@ -294,7 +294,7 @@ async function rymkFetch<C extends RymkCommand>(
     return {
         success: true,
         data: {
-            items: data.map((item) => ({ ...item, catalog } as RymkItemMap[C]['item'])),
+            items: data.map((item) => ({ ...item, catalog }) as RymkItemMap[C]['item']),
             extra: { ...extra, page: { current: page, total: Math.ceil(extra.total / limit) } },
         },
     }

@@ -17,16 +17,18 @@ export function UsedName({ id, onChange }: Props) {
     const [update, setUpdate] = useState<string>('')
     const [loading, setLoading] = useState(true)
     useEffect(() => {
-        if (ref.current) it(ref.current)
+        if (ref.current) it(ref.current).catch(console.error)
     }, [ref.current])
     useEffect(() => {
-        usednames(id).then(({ names, update }) => {
-            setLoading(false)
-            setContent(names)
-            setUpdate(formatTime(new Date(update)))
-            resize(ref.current)
-            onChange?.()
-        })
+        usednames(id)
+            .then(({ names, update }) => {
+                setLoading(false)
+                setContent(names)
+                setUpdate(formatTime(new Date(update)))
+                resize(ref.current)
+                onChange?.()
+            })
+            .catch(console.error)
     }, [id])
     return (
         <ActionsBoard

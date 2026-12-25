@@ -41,7 +41,7 @@ function renderType(rule: SchemaRule): string {
 }
 
 export interface CommandTipsProps<
-    T extends Record<string, SchemaRule> = Record<string, SchemaRule>
+    T extends Record<string, SchemaRule> = Record<string, SchemaRule>,
 > {
     kempty?: boolean
     schema: Schema<T>
@@ -110,7 +110,7 @@ export function MainTips() {
                                 ))}
                                 {description} {isDefault && <code>(默认)</code>}
                             </li>
-                        )
+                        ),
                     )}
                 </ul>
             </li>

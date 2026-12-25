@@ -46,12 +46,6 @@
     "@b38dev/dom": "workspace:^"
   },
   "devDependencies": {
-    "monaco-editor": "^0.54.0",
-    "typescript": "^5.9.3",
-    "vite": "^7.1.10",
-    "vite-plugin-monkey": "^7.1.4",
-    "vite-plugin-svgr": "^4.5.0",
-    "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^3.2.4"
+    "monaco-editor": "^0.58.0"
   }
 }

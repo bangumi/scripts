@@ -52,4 +52,4 @@ async function fetchByUid(uid: string) {
         loaded = true
     }
     nameElement.after(tool)
-})()
+})().catch(console.error)

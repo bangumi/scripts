@@ -73,7 +73,7 @@ export interface CommandValue<
     P = {},
     E extends PageExtra = PageExtra,
     S = SearchResult<T, E>,
-    R = Result<S>
+    R = Result<S>,
 > {
     /** 项目类型 */
     item: T
@@ -259,7 +259,7 @@ export function parseQuery(input: string): Result<SearchQuery> {
 
 export function parseParameters<
     T extends Record<string, param.SchemaRule>,
-    S extends param.Schema<T>
+    S extends param.Schema<T>,
 >(raw: Record<string, string>, schema: S): Result<param.SchemaToType<S>> {
     const res = param.parse(raw, schema)
     if (res.success) return res
@@ -330,7 +330,7 @@ export function parseParameters<
 
 export async function search<T extends Command>(
     query: SearchQuery<T>,
-    page = 1
+    page = 1,
 ): Promise<CommandMap[T]['result']> {
     const command = query.command
     return api[command].search({ query, page })

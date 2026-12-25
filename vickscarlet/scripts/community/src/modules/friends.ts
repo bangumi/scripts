@@ -1,4 +1,4 @@
-import { db, database } from './database'
+import { db, type database } from './database'
 import { whoami } from '@b38dev/bangumi'
 export const get = (() => {
     let peddings: ((friends: Set<string>) => void)[] | null = null
@@ -37,7 +37,7 @@ export const get = (() => {
         const pedding = new Promise<Set<string>>((resolve) => p.push(resolve))
         if (!peddings) {
             peddings = p
-            trigger()
+            trigger().catch(console.error)
         }
         return pedding
     }

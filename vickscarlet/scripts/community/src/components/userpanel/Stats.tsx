@@ -1,6 +1,6 @@
 import { Board, TipItem } from '@/components/common'
 import { cn } from '@/utils'
-import { Stat } from '@/modules/user'
+import { type Stat } from '@/modules/user'
 import './Stats.css'
 
 export type Data = Stat[]

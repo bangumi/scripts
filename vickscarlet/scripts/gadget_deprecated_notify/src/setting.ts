@@ -22,7 +22,7 @@ export function addSettingPanel() {
                 await db.delete('values', 'notified')
             })
             $el.find<HTMLButtonElement>(`#${s}clear-cache`).on('click', () =>
-                db.delete('values', 'gadgets')
+                db.delete('values', 'gadgets'),
             )
         },
     })

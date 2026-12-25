@@ -1,5 +1,5 @@
 import { Event } from '@b38dev/event'
-import { db, database } from './database'
+import { db, type database } from './database'
 import { uid, AnimeTypeTimes, type AnimeTypes } from './config'
 
 /** 获取页面Element **/
@@ -35,16 +35,17 @@ export async function fl(type: string, subType: string, p = 1, expire = 30) {
             const month = time.getMonth()
             const star =
                 parseInt(
-                    li.querySelector('span.starlight')?.className.match(/stars(\d{1,2})/)![1]!
+                    li.querySelector('span.starlight')?.className.match(/stars(\d{1,2})/)?.[1] ??
+                        '0',
                 ) || 0
             const tags =
                 li
                     .querySelector('span.tip')
                     ?.textContent!.trim()
-                    .match(/标签:\s*(.*)/)?.[1]
+                    .match(/标签:\s*(.*)/)?.[1]!
                     .split(/\s+/) || []
             return { id, subType, title, jp_title, img, time, year, month, star, tags }
-        }
+        },
     )
     const edge = e.querySelector('span.p_edge')
     let max
@@ -55,7 +56,7 @@ export async function fl(type: string, subType: string, p = 1, expire = 30) {
         if (ap.length == 0) {
             max = 1
         } else {
-            let cursor = ap[ap.length - 1]
+            let cursor = ap[ap.length - 1]!
             if (cursor.innerText == '››')
                 cursor = cursor.previousElementSibling as HTMLAnchorElement
             max = Number(cursor.textContent) || 1
@@ -65,7 +66,7 @@ export async function fl(type: string, subType: string, p = 1, expire = 30) {
     data = { url, list, max, time } as database.Page
     if (p == 1) {
         const tags = Array.from(e.querySelectorAll('#userTagList > li > a.l')).map(
-            (l) => l.childNodes[1].textContent!
+            (l) => l.childNodes[1]!.textContent!,
         )
         data.tags = tags
     }
@@ -83,11 +84,11 @@ export async function ft(type: string) {
 // calc time
 export function calcTime(s: string) {
     let m = /[时片]长:\s*(\d{2}):(\d{2}):(\d{2})/.exec(s)
-    if (m) return parseInt(m[1]) * 3600 + parseInt(m[2]) * 60 + parseInt(m[3])
+    if (m) return parseInt(m[1]!) * 3600 + parseInt(m[2]!) * 60 + parseInt(m[3]!)
     m = /[时片]长:\s*(\d{2}):(\d{2})/.exec(s)
-    if (m) return parseInt(m[1]) * 60 + parseInt(m[2])
+    if (m) return parseInt(m[1]!) * 60 + parseInt(m[2]!)
     m = /[时片]长:\s*(\d+)\s*[m分]/.exec(s)
-    if (m) return parseInt(m[1]) * 60
+    if (m) return parseInt(m[1]!) * 60
     return 0
 }
 
@@ -119,7 +120,7 @@ export async function ftime(id: string) {
         await db.put('times', data)
         return { time, a: true }
     }
-    const type = se.querySelector('h1.nameSingle > small')?.textContent! as AnimeTypes
+    const type = se.querySelector('h1.nameSingle > small')?.textContent as AnimeTypes
     const eps = e.querySelectorAll('ul.line_list > li > h6').length
 
     data = { id, type, eps }
@@ -160,7 +161,11 @@ export async function totalTime(list: database.PageItem[]) {
  * 二分搜索年份页面范围
  * 使用尽可能减少请求次数的算法
  */
-export async function bsycs(type: string, subtype: string, year: number) {
+export async function bsycs(
+    type: string,
+    subtype: string,
+    year: number,
+): Promise<[number, number]> {
     const data = await fl(type, subtype)
     if (!data) return [1, 1]
     const { max } = data
@@ -184,8 +189,8 @@ export async function bsycs(type: string, subtype: string, year: number) {
         if (!data) return [1, 1]
         const { list } = data
         if (list.length == 0) return [1, 1]
-        const first = list[0].year
-        const last = list[list.length - 1].year
+        const first = list[0]!.year
+        const last = list[list.length - 1]!.year
         if (first > year && last < year) return [mid, mid]
 
         if (last > year) {

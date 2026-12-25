@@ -1,5 +1,5 @@
 import type { SearchQueryWithPage, CommandValue, ApiProviders, Result } from '.'
-import { SchemaToType, toURLSearchParams } from '@/util/param'
+import { type SchemaToType, toURLSearchParams } from '@/util/param'
 import { fetchText } from '.'
 
 /** API Command Defined Start **/
@@ -125,10 +125,9 @@ function parsePageNumber(inner?: HTMLDivElement | null): PageExtra['page'] {
     }
     const p_edge = inner.querySelector<HTMLSpanElement>('span.p_edge')?.innerText
     if (p_edge) {
-        const [current, total] = p_edge
-            .match(/(\d+)\s*\/\s*(\d+)/)
-            ?.slice(1)
-            .map(Number) as [number, number]
+        const matched = p_edge.match(/(\d+)\s*\/\s*(\d+)/)
+        if (!matched) return { current: 1, total: 1 }
+        const [current, total] = matched.slice(1).map(Number) as [number, number]
         return { current, total }
     }
     const current = Number(inner.querySelector<HTMLSpanElement>('.p_cur')?.innerText) || 1
@@ -148,7 +147,7 @@ interface RawSearchResult<T extends Element = Element> {
 
 async function fetchSearchPage<T extends Element = Element>(
     uri: string,
-    itemSelector: string
+    itemSelector: string,
 ): Promise<Result<RawSearchResult<T>>> {
     const res = await fetchText(uri)
     if (!res.success) return res
@@ -187,11 +186,11 @@ function revState(state = ''): SubjectMarkEnum | null {
 
 async function parseSubjectPage<T extends SubjectCommand>(
     keyword: string,
-    params: URLSearchParams
+    params: URLSearchParams,
 ): Promise<SubjectCommandMap[T]['result']> {
     const res = await fetchSearchPage<HTMLElement>(
         `/subject_search/${encodeURIComponent(keyword)}?${params.toString()}`,
-        '#browserItemList .item'
+        '#browserItemList .item',
     )
     if (!res.success) return res
     const items = res.data.items.map((item) => {
@@ -213,7 +212,7 @@ async function parseSubjectPage<T extends SubjectCommand>(
                 .filter((s) => !!s) || []
         const rank = item.querySelector<HTMLSpanElement>('.rank')?.lastChild?.textContent
         const state = revState(
-            item.querySelector<HTMLAnchorElement>('.collectModify a.thickbox')?.innerText
+            item.querySelector<HTMLAnchorElement>('.collectModify a.thickbox')?.innerText,
         )
         const rate = item.querySelector<HTMLSpanElement>('p.rateInfo small.fade')?.innerText
         const ratePeople = item.querySelector<HTMLSpanElement>('p.rateInfo span.tip_j')?.innerText
@@ -249,11 +248,11 @@ const monoCatalogMapping = new Map<string, MonoCatalog>([
 
 async function parseMonoPage<T extends MonoCommand>(
     keyword: string,
-    params: URLSearchParams
+    params: URLSearchParams,
 ): Promise<MonoCommandMap[T]['result']> {
     const res = await fetchSearchPage<HTMLElement>(
         `/mono_search/${encodeURIComponent(keyword)}?${params.toString()}`,
-        '#columnSearchB > div.clearit.light_odd'
+        '#columnSearchB > div.clearit.light_odd',
     )
     if (!res.success) return res
     const items = res.data.items
@@ -264,7 +263,7 @@ async function parseMonoPage<T extends MonoCommand>(
             const id = Number(u.pop())
             const catalog = monoCatalogMapping.get(u.pop() ?? '')
             const chineseName = a.querySelector<HTMLSpanElement>('span.tip')?.textContent
-            let name = a.childNodes[0].textContent || ''
+            let name = a.childNodes[0]!.textContent || ''
             if (chineseName) name = name.substring(0, name.length - 3)
             const avatar = item.querySelector<HTMLImageElement>('img.avatar')?.src
             const extra =
@@ -278,7 +277,7 @@ async function parseMonoPage<T extends MonoCommand>(
                     item
                         .querySelector<HTMLSpanElement>('div>small.na')
                         ?.innerText.replace('(+', '')
-                        .replace(')', '')
+                        .replace(')', ''),
                 ) || 0
 
             return {

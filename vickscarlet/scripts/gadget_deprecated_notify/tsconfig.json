@@ -1,29 +1,11 @@
 {
     "compilerOptions": {
-        "strict": true,
-        "baseUrl": ".",
-        "target": "ESNext",
-        "lib": ["ESNext", "DOM", "DOM.Iterable"],
-        "module": "ESNext",
-
-        /* Bundler mode */
-        "moduleResolution": "bundler",
-        "allowImportingTsExtensions": true,
-        "isolatedModules": true,
-        "moduleDetection": "force",
-        "noEmit": true,
+        "types": ["bun", "vite/client", "vite-plugin-monkey/client", "vite-plugin-svgr/client", "@b38dev/bangumi"],
         "jsx": "react-jsx",
         "paths": {
-            "@/*": ["src/*"]
+            "@/*": ["./src/*"]
         },
-
-        /* Linting */
-        "noUnusedLocals": true,
-        "noUnusedParameters": true,
-        "noFallthroughCasesInSwitch": true,
-        "noUncheckedSideEffectImports": true
     },
-    "references": [{ "path": "./tsconfig.node.json" }],
-    "extends": "../../tsconfig.base.json",
-    "include": ["src"],
+    "extends": "../../tsconfig.json",
+    "include": ["src", "vite.config.ts"],
 }
