@@ -40,7 +40,7 @@ function bindThumb(
 
     slider.addEventListener('pointerdown', (e: PointerEvent) => {
         e.preventDefault()
-        if (!!thumbs[1]) {
+        if (thumbs[1]) {
             const p0 = thumbs[0].getBoundingClientRect().left + thumbs[0].offsetWidth / 2
             const p1 = thumbs[1].getBoundingClientRect().left + thumbs[1].offsetWidth / 2
             current = Math.abs(e.clientX - p0) < Math.abs(e.clientX - p1) ? 0 : 1
@@ -97,10 +97,16 @@ function setupDoubleRange({ item, init, zone, onChange }: DoubleRangeProps) {
     const state = { ...init }
     const values = [state.min, state.max] as [number, number]
     const j = () => values[0] > values[1]
-    const [minNum, maxNum] = item.querySelectorAll('input') as unknown as [HTMLInputElement, HTMLInputElement]
+    const [minNum, maxNum] = item.querySelectorAll('input') as unknown as [
+        HTMLInputElement,
+        HTMLInputElement,
+    ]
     const slider = item.querySelector<HTMLDivElement>('.slider')!
     const rangeEl = item.querySelector<HTMLDivElement>('.range')!
-    const [thumb0, thumb1] = item.querySelectorAll('.thumb') as unknown as [HTMLDivElement, HTMLDivElement]
+    const [thumb0, thumb1] = item.querySelectorAll('.thumb') as unknown as [
+        HTMLDivElement,
+        HTMLDivElement,
+    ]
 
     const percent = (v: number) => ((v - zone.min) / (zone.max - zone.min)) * 100
     const clamp = (v: number) => Math.min(zone.max, Math.max(zone.min, v))

@@ -155,7 +155,7 @@ export function parseQuery(input: string): Result<SearchQuery> {
     const raw: Record<string, string> = {}
     let isHelp = false
     for (let i = 0; i < parts.length; i++) {
-        const part = parts[i]
+        const part = parts[i]!
         switch (part[0]) {
             case '/': {
                 const matchedCommand = commandTable.get(part)
@@ -189,7 +189,7 @@ export function parseQuery(input: string): Result<SearchQuery> {
             case ':': {
                 const paramParts = part.slice(1).split('=')
                 if (paramParts.length < 2) {
-                    raw[paramParts[0]] = parts[++i] || ''
+                    raw[paramParts[0]!] = parts[++i] || ''
                 } else {
                     const paramKey = paramParts.shift()!
                     raw[paramKey] = paramParts.join('=')
