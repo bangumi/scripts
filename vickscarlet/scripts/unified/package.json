@@ -2,6 +2,7 @@
   "name": "@b38dev/unified",
   "author": "神戸小鳥 @vickscarlet",
   "version": "1.0.0",
+  "type": "module",
   "description": "Bangumi 统一地址 v1",
   "license": "MIT",
   "main": "src/index.js",

@@ -2,6 +2,7 @@
   "name": "@b38dev/calendar",
   "author": "神戸小鳥 @vickscarlet",
   "version": "1.0.0",
+  "type": "module",
   "description": "Bangumi 放送日历，仿 Bilibili 时间表",
   "license": "MIT",
   "main": "src/index.ts",

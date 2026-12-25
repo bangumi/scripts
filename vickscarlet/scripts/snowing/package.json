@@ -2,6 +2,7 @@
   "name": "@b38dev/snowing",
   "author": "神戸小鳥 @vickscarlet",
   "version": "2.0.0",
+  "type": "module",
   "description": "白色雪花与表情共同飘落",
   "license": "MIT",
   "main": "src/index.ts",

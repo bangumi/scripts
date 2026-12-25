@@ -2,6 +2,7 @@
   "name": "@b38dev/quick-rating",
   "author": "神戸小鳥 @vickscarlet",
   "version": "1.0.2",
+  "type": "module",
   "description": "Bangumi 收藏快速评分, 仅自己收藏页面生效",
   "license": "MIT",
   "main": "src/index.ts",

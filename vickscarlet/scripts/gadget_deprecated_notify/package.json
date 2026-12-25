@@ -2,6 +2,7 @@
   "name": "@b38dev/gadget-deprecated-notify",
   "author": "神戸小鳥 @vickscarlet",
   "version": "1.0.0",
+  "type": "module",
   "description": "组件弃用提醒",
   "license": "MIT",
   "main": "src/index.ts",

@@ -2,6 +2,7 @@
   "name": "@b38dev/wiki-editor",
   "author": "神戸小鳥 @vickscarlet",
   "version": "1.0.2",
+  "type": "module",
   "description": "维基语法高亮与查错",
   "license": "MIT",
   "main": "src/index.ts",

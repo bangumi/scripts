@@ -2,6 +2,7 @@
   "name": "@b38dev/likes-firework",
   "author": "神戸小鳥 @vickscarlet",
   "version": "1.0.4",
+  "type": "module",
   "description": "Bangumi 打上贴贴，让贴贴有趣起来",
   "license": "MIT",
   "main": "src/index.ts",

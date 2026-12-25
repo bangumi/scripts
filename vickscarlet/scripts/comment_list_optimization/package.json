@@ -2,6 +2,7 @@
   "name": "@b38dev/comment-list-optimization",
   "author": "神戸小鳥 @vickscarlet",
   "version": "3.0.4",
+  "type": "module",
   "description": "优化高楼评论的滚动性能，只渲染可见区域的评论，减少卡顿和内存占用",
   "license": "MIT",
   "main": "src/index.ts",

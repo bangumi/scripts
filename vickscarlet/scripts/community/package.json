@@ -2,6 +2,7 @@
   "name": "@b38dev/community",
   "author": "神戸小鳥 @vickscarlet",
   "version": "0.1.19",
+  "type": "module",
   "description": "社区助手预览版 with React",
   "license": "MIT",
   "main": "src/index.tsx",

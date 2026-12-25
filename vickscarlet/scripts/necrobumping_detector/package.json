@@ -2,6 +2,7 @@
   "name": "@b38dev/necrobumping-detector",
   "author": "神戸小鳥 @vickscarlet",
   "version": "1.0.6",
+  "type": "module",
   "description": "Bangumi 挖坟人探测器, 看看是谁在挖坟，在日志和小组里生效",
   "license": "MIT",
   "main": "src/index.ts",

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import monkey, { type MonkeyUserScript } from 'vite-plugin-monkey'
-import pkg from './package.json'
+import pkg from './package.json' with { type: 'json' }
 
 // https://vite.dev/config/
 export default defineConfig({
